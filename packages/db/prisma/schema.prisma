@@ -1,0 +1,740 @@
+// Müşteri kazanım sistemi - veri tabanı şeması
+// Bulunamayan bilgiler NULL olarak saklanır, tahmin edilmez.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- Enum'lar
+
+enum CustomerStatus {
+  NEW_BUSINESS            // Yeni işletme
+  AWAITING_ANALYSIS       // Analiz bekliyor
+  ANALYSIS_DONE           // Analiz tamamlandı
+  DEMO_IN_PROGRESS        // Demo hazırlanıyor
+  DEMO_READY              // Demo hazır
+  AWAITING_SEND           // Gönderim bekliyor (yarı otomatik kuyruk)
+  OFFER_SENT              // Teklif gönderildi
+  MESSAGE_DELIVERED       // Mesaj teslim edildi
+  MESSAGE_READ            // Mesaj okundu
+  REPLIED                 // Cevap verdi
+  WANTS_INFO              // Bilgi istiyor
+  ASKED_PRICE             // Fiyat sordu
+  DEMO_VIEWED             // Demo incelendi
+  UNDECIDED               // Kararsız
+  INTERESTED              // İlgileniyor
+  WANTS_CALL              // Telefon görüşmesi istiyor
+  ACCEPTED_CALL           // Aranmayı kabul etti
+  HANDED_TO_AGENT         // Ajans yetkilisine yönlendirildi
+  NOT_INTERESTED          // İlgilenmiyor
+  OPTED_OUT               // İletişim istemiyor
+  SALE_WON                // Satış tamamlandı
+  SALE_LOST               // Satış başarısız
+}
+
+enum DataProvider {
+  GOOGLE_PLACES
+  YANDEX
+  APPLE
+  DIRECTORY
+  WEBSITE
+  MANUAL
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AnalysisClass {
+  NO_WEBSITE
+  WEBSITE_DOWN
+  WEBSITE_OUTDATED
+  POOR_MOBILE
+  POOR_SEO
+  LOW_VISIBILITY
+  INCOMPLETE_MAP_PROFILE
+  WEBSITE_ADEQUATE
+  STRONG_DIGITAL
+  INSUFFICIENT_DATA
+}
+
+enum DemoStatus {
+  DRAFT
+  GENERATING
+  PUBLISHED
+  FAILED
+  UNPUBLISHED
+  EXPIRED
+}
+
+enum ContactChannel {
+  WHATSAPP
+  PHONE
+  EMAIL
+}
+
+enum MessageDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum MessageSender {
+  AI
+  HUMAN
+  BUSINESS
+  SYSTEM
+}
+
+enum ReportPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+// ---------------------------------------------------------------- Kimlik
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  permissions String[]
+  users       User[]
+  createdAt   DateTime @default(now())
+
+  @@map("roles")
+}
+
+model User {
+  id               String     @id @default(cuid())
+  email            String     @unique
+  name             String
+  passwordHash     String
+  totpSecretEnc    String?    // AES-GCM ile şifreli
+  totpEnabled      Boolean    @default(false)
+  isActive         Boolean    @default(true)
+  roleId           String
+  role             Role       @relation(fields: [roleId], references: [id])
+  lastLoginAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  auditLogs        AuditLog[]
+  businessNotes    BusinessNote[]
+
+  @@map("users")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entity     String
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------- Sektör ve bölge
+
+model Sector {
+  id                 String         @id @default(cuid())
+  name               String         @unique
+  slug               String         @unique
+  isActive           Boolean        @default(true)
+  discoveredByAi     Boolean        @default(false)
+  lastResearchedAt   DateTime?
+  businessesFound    Int            @default(0)
+  businessesContacted Int           @default(0)
+  replyRate          Float?
+  conversionRate     Float?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  aliases            SectorAlias[]
+  businesses         Business[]
+  researchJobs       ResearchJob[]
+
+  @@map("sectors")
+}
+
+model SectorAlias {
+  id        String @id @default(cuid())
+  sectorId  String
+  sector    Sector @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  alias     String
+
+  @@unique([sectorId, alias])
+  @@map("sector_aliases")
+}
+
+model District {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  slug         String        @unique
+  city         String        @default("İstanbul")
+  centerLat    Float?
+  centerLng    Float?
+  businesses   Business[]
+  researchJobs ResearchJob[]
+
+  @@map("districts")
+}
+
+// ---------------------------------------------------------------- Araştırma
+
+model ResearchJob {
+  id           String           @id @default(cuid())
+  sectorId     String
+  sector       Sector           @relation(fields: [sectorId], references: [id])
+  districtId   String
+  district     District         @relation(fields: [districtId], references: [id])
+  query        String
+  provider     DataProvider
+  runDate      DateTime         @db.Date
+  status       JobStatus        @default(PENDING)
+  attempts     Int              @default(0)
+  resultCount  Int              @default(0)
+  newCount     Int              @default(0)
+  duplicateCount Int            @default(0)
+  error        String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  results      ResearchResult[]
+  queueLogs    JobQueueLog[]
+
+  // Aynı gün aynı sorgu ikinci kez oluşturulmaz (idempotent)
+  @@unique([sectorId, districtId, provider, query, runDate])
+  @@index([status])
+  @@map("research_jobs")
+}
+
+model ResearchResult {
+  id          String       @id @default(cuid())
+  jobId       String
+  job         ResearchJob  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  provider    DataProvider
+  externalId  String
+  businessId  String?
+  business    Business?    @relation(fields: [businessId], references: [id])
+  isNew       Boolean      @default(false)
+  rankPosition Int?
+  createdAt   DateTime     @default(now())
+
+  @@unique([jobId, provider, externalId])
+  @@map("research_results")
+}
+
+// ---------------------------------------------------------------- İşletme
+
+model Business {
+  id               String           @id @default(cuid())
+  name             String
+  normalizedName   String
+  sectorId         String
+  sector           Sector           @relation(fields: [sectorId], references: [id])
+  subSector        String?
+  city             String           @default("İstanbul")
+  districtId       String?
+  district         District?        @relation(fields: [districtId], references: [id])
+  neighborhood     String?
+  address          String?
+  normalizedPhone  String?          // E.164, eşleştirme anahtarı
+  websiteUrl       String?
+  websiteDomain    String?
+  openingHours     Json?
+  description      String?
+  services         String[]
+  analysisClasses  AnalysisClass[]
+  aiNotes          String?
+  status           CustomerStatus   @default(NEW_BUSINESS)
+  lastCheckedAt    DateTime?
+  firstOfferSentAt DateTime?        // ilk teklif yalnızca bir kez
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  sources          BusinessSource[]
+  contacts         BusinessContact[]
+  notes            BusinessNote[]
+  researchResults  ResearchResult[]
+  websiteAudits    WebsiteAudit[]
+  mapAudits        MapVisibilityAudit[]
+  demos            DemoWebsite[]
+  permissions      ContactPermission[]
+  optOuts          OptOutRecord[]
+  conversations    WhatsappConversation[]
+  leads            Lead[]
+
+  @@index([sectorId, districtId])
+  @@index([status])
+  @@index([normalizedPhone])
+  @@index([websiteDomain])
+  @@index([normalizedName])
+  @@map("businesses")
+}
+
+// Platform kimlikleri. Google Places için yalnızca place_id kalıcı saklanır.
+model BusinessSource {
+  id          String       @id @default(cuid())
+  businessId  String
+  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  provider    DataProvider
+  externalId  String
+  mapsUrl     String?
+  rating      Float?       // yalnızca kalıcı saklamaya izin veren kaynaklar için
+  reviewCount Int?
+  cachedUntil DateTime?    // sağlayıcı önbellek süresi
+  fetchedAt   DateTime     @default(now())
+
+  @@unique([provider, externalId])
+  @@index([businessId])
+  @@map("business_sources")
+}
+
+model BusinessContact {
+  id          String         @id @default(cuid())
+  businessId  String
+  business    Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  channel     ContactChannel
+  value       String
+  isWhatsapp  Boolean?
+  source      DataProvider
+  createdAt   DateTime       @default(now())
+
+  @@unique([businessId, channel, value])
+  @@map("business_contacts")
+}
+
+model BusinessNote {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  authorId    String?
+  author      User?    @relation(fields: [authorId], references: [id])
+  isAi        Boolean  @default(false)
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@map("business_notes")
+}
+
+// ---------------------------------------------------------------- Analiz
+
+model WebsiteAudit {
+  id               String   @id @default(cuid())
+  businessId       String
+  business         Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  url              String?
+  isReachable      Boolean?
+  hasSsl           Boolean?
+  isMobileFriendly Boolean?
+  performanceScore Int?
+  seoScore         Int?
+  hasTitle         Boolean?
+  hasMetaDescription Boolean?
+  brokenLinks      Int?
+  hasWhatsappButton Boolean?
+  hasCallButton    Boolean?
+  hasBookingSystem Boolean?
+  designOutdated   Boolean?
+  details          Json?
+  auditedAt        DateTime @default(now())
+
+  @@index([businessId, auditedAt])
+  @@map("website_audits")
+}
+
+model MapVisibilityAudit {
+  id               String       @id @default(cuid())
+  businessId       String
+  business         Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  provider         DataProvider
+  query            String
+  region           String
+  rankPosition     Int?
+  profileCompleteness Int?
+  hasPhotos        Boolean?
+  hasWebsiteLink   Boolean?
+  details          Json?
+  measuredAt       DateTime     @default(now())
+
+  @@index([businessId, measuredAt])
+  @@map("map_visibility_audits")
+}
+
+// ---------------------------------------------------------------- Demo
+
+model DemoTemplate {
+  id          String        @id @default(cuid())
+  key         String        @unique
+  name        String
+  sectorSlugs String[]
+  config      Json
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  demos       DemoWebsite[]
+
+  @@map("demo_templates")
+}
+
+model DemoWebsite {
+  id          String        @id @default(cuid())
+  businessId  String
+  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  templateId  String?
+  template    DemoTemplate? @relation(fields: [templateId], references: [id])
+  slug        String        @unique
+  previewUrl  String?
+  content     Json?
+  status      DemoStatus    @default(DRAFT)
+  isActive    Boolean       @default(true)
+  expiresAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  assets      DemoAsset[]
+  analytics   DemoAnalytics[]
+
+  @@index([businessId, isActive])
+  @@map("demo_websites")
+}
+
+model DemoAsset {
+  id          String      @id @default(cuid())
+  demoId      String
+  demo        DemoWebsite @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  kind        String
+  url         String
+  license     String      // "business-owned", "stock:<provider>", "representative"
+  createdAt   DateTime    @default(now())
+
+  @@map("demo_assets")
+}
+
+model DemoAnalytics {
+  id          String      @id @default(cuid())
+  demoId      String
+  demo        DemoWebsite @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  viewedAt    DateTime    @default(now())
+  userAgent   String?
+  ipHash      String?
+
+  @@index([demoId, viewedAt])
+  @@map("demo_analytics")
+}
+
+// ---------------------------------------------------------------- Kampanya ve fiyat
+
+model Campaign {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime @default(now())
+  pricing     Pricing[]
+
+  @@map("campaigns")
+}
+
+model Pricing {
+  id          String    @id @default(cuid())
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id])
+  key         String    @unique // website, ads_setup, ads_maintenance
+  label       String
+  amountTry   Decimal   @db.Decimal(12, 2)
+  period      String    // one_time, monthly
+  isGift      Boolean   @default(false)
+  notes       String?
+  updatedAt   DateTime  @updatedAt
+
+  @@map("pricing")
+}
+
+model MessageTemplate {
+  id           String   @id @default(cuid())
+  key          String   @unique
+  name         String
+  analysisClass AnalysisClass?
+  body         String
+  metaTemplateName String?
+  metaStatus   String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("message_templates")
+}
+
+// ---------------------------------------------------------------- WhatsApp
+
+model WhatsappAccount {
+  id             String   @id @default(cuid())
+  displayPhone   String   @unique
+  phoneNumberId  String?  @unique
+  wabaId         String?
+  isConnected    Boolean  @default(false)
+  dailySendLimit Int      @default(30)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  conversations  WhatsappConversation[]
+
+  @@map("whatsapp_accounts")
+}
+
+model WhatsappConversation {
+  id              String           @id @default(cuid())
+  businessId      String
+  business        Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  accountId       String
+  account         WhatsappAccount  @relation(fields: [accountId], references: [id])
+  waContact       String
+  aiEnabled       Boolean          @default(true)
+  humanTakeover   Boolean          @default(false)
+  windowExpiresAt DateTime?
+  lastMessageAt   DateTime?
+  createdAt       DateTime         @default(now())
+  messages        WhatsappMessage[]
+  intents         CustomerIntent[]
+
+  @@unique([accountId, waContact])
+  @@map("whatsapp_conversations")
+}
+
+model WhatsappMessage {
+  id             String               @id @default(cuid())
+  conversationId String
+  conversation   WhatsappConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  waMessageId    String?              @unique
+  direction      MessageDirection
+  sender         MessageSender
+  body           String
+  status         String?              // sent, delivered, read, failed
+  sentAt         DateTime             @default(now())
+  deliveredAt    DateTime?
+  readAt         DateTime?
+
+  @@index([conversationId, sentAt])
+  @@map("whatsapp_messages")
+}
+
+// ---------------------------------------------------------------- İzin ve ret
+
+model ContactPermission {
+  id          String         @id @default(cuid())
+  businessId  String
+  business    Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  channel     ContactChannel
+  contact     String
+  basis       String         // inbound_message, phone_consent, form, b2b_first_contact
+  evidence    String?
+  grantedAt   DateTime       @default(now())
+  revokedAt   DateTime?
+
+  @@index([businessId, channel])
+  @@map("contact_permissions")
+}
+
+model OptOutRecord {
+  id          String    @id @default(cuid())
+  businessId  String?
+  business    Business? @relation(fields: [businessId], references: [id])
+  contact     String    @unique // normalize telefon/e-posta: tüm kanallarda kalıcı engel
+  reason      String?
+  source      String
+  createdAt   DateTime  @default(now())
+
+  @@map("opt_out_records")
+}
+
+// ---------------------------------------------------------------- Satış
+
+model CustomerIntent {
+  id             String               @id @default(cuid())
+  conversationId String
+  conversation   WhatsappConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  status         CustomerStatus
+  confidence     Float
+  summary        String?
+  createdAt      DateTime             @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("customer_intents")
+}
+
+model Lead {
+  id           String            @id @default(cuid())
+  businessId   String
+  business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  summary      String?
+  availability String?
+  isCalled     Boolean           @default(false)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  callbacks    CallbackRequest[]
+  sales        Sale[]
+  notifications TelegramNotification[]
+
+  @@index([businessId])
+  @@map("leads")
+}
+
+model CallbackRequest {
+  id          String    @id @default(cuid())
+  leadId      String
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  preferredAt String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@map("callback_requests")
+}
+
+model Sale {
+  id          String   @id @default(cuid())
+  leadId      String
+  lead        Lead     @relation(fields: [leadId], references: [id])
+  amountTry   Decimal  @db.Decimal(12, 2)
+  monthlyTry  Decimal? @db.Decimal(12, 2)
+  won         Boolean
+  closedAt    DateTime @default(now())
+  notes       String?
+
+  @@map("sales")
+}
+
+// ---------------------------------------------------------------- Raporlama
+
+model TelegramNotification {
+  id          String   @id @default(cuid())
+  leadId      String?
+  lead        Lead?    @relation(fields: [leadId], references: [id])
+  kind        String   // lead, daily_report, alert, cost
+  chatId      String
+  messageId   String?
+  body        String
+  sentAt      DateTime?
+  error       String?
+  createdAt   DateTime @default(now())
+
+  @@map("telegram_notifications")
+}
+
+model DailyReport {
+  id        String   @id @default(cuid())
+  date      DateTime @unique @db.Date
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@map("daily_reports")
+}
+
+model WeeklyReport {
+  id        String   @id @default(cuid())
+  weekStart DateTime @unique @db.Date
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@map("weekly_reports")
+}
+
+model MonthlyReport {
+  id         String   @id @default(cuid())
+  monthStart DateTime @unique @db.Date
+  data       Json
+  createdAt  DateTime @default(now())
+
+  @@map("monthly_reports")
+}
+
+// ---------------------------------------------------------------- Sistem
+
+model AutomationSetting {
+  key         String    @id // sector_selection, research, website_audit, ...
+  enabled     Boolean   @default(false)
+  schedule    String?   // cron, Europe/Istanbul
+  lastRunAt   DateTime?
+  lastStatus  String?
+  updatedAt   DateTime  @updatedAt
+
+  @@map("automation_settings")
+}
+
+model AiAgent {
+  key          String    @id // sector_researcher, business_researcher, ...
+  name         String
+  model        String?
+  isEnabled    Boolean   @default(true)
+  dailyTokenLimit Int?
+  permissions  String[]
+  updatedAt    DateTime  @updatedAt
+  usage        AiUsage[]
+
+  @@map("ai_agents")
+}
+
+model AiUsage {
+  id           String   @id @default(cuid())
+  agentKey     String
+  agent        AiAgent  @relation(fields: [agentKey], references: [key])
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  costUsd      Decimal  @db.Decimal(12, 6)
+  createdAt    DateTime @default(now())
+
+  @@index([agentKey, createdAt])
+  @@map("ai_usage")
+}
+
+model IntegrationSetting {
+  key          String   @id // google_places, openai, whatsapp, telegram
+  valueEnc     String?  // AES-GCM ile şifreli JSON
+  isConfigured Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@map("integration_settings")
+}
+
+model JobQueueLog {
+  id          String       @id @default(cuid())
+  queue       String
+  jobName     String
+  bullJobId   String?
+  researchJobId String?
+  researchJob ResearchJob? @relation(fields: [researchJobId], references: [id])
+  status      JobStatus
+  attempts    Int          @default(0)
+  costUsd     Decimal?     @db.Decimal(12, 6)
+  error       String?
+  createdAt   DateTime     @default(now())
+
+  @@index([queue, createdAt])
+  @@map("job_queue_logs")
+}
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  level     String
+  source    String
+  message   String
+  context   Json?
+  createdAt DateTime @default(now())
+
+  @@index([level, createdAt])
+  @@map("system_logs")
+}

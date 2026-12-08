@@ -1,0 +1,65 @@
+import { PrismaClient } from '@prisma/client';
+import { scryptSync, randomBytes } from 'crypto';
+import { DISTRICTS, SECTORS, AUTOMATIONS, AGENTS } from './reference';
+import { slugify } from './slugify';
+
+const prisma = new PrismaClient();
+
+function hashPassword(pw: string): string {
+  const salt = randomBytes(16);
+  const hash = scryptSync(pw, salt, 64);
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+export async function seed(client: PrismaClient = prisma): Promise<void> {
+  for (const name of DISTRICTS) {
+    await client.district.upsert({ where: { name }, update: {}, create: { name, slug: slugify(name) } });
+  }
+  for (const [name, aliases] of SECTORS) {
+    const sector = await client.sector.upsert({ where: { name }, update: {}, create: { name, slug: slugify(name) } });
+    for (const alias of aliases) {
+      await client.sectorAlias.upsert({
+        where: { sectorId_alias: { sectorId: sector.id, alias } },
+        update: {},
+        create: { sectorId: sector.id, alias },
+      });
+    }
+  }
+  for (const [key, , schedule] of AUTOMATIONS) {
+    await client.automationSetting.upsert({ where: { key }, update: {}, create: { key, enabled: false, schedule } });
+  }
+  for (const [key, name, permissions] of AGENTS) {
+    await client.aiAgent.upsert({ where: { key }, update: {}, create: { key, name, permissions } });
+  }
+  const prices: [string, string, number, string, boolean][] = [
+    ['website', 'Profesyonel internet sitesi', 15000, 'one_time', false],
+    ['ads_setup', 'Google Ads reklam kurulumu', 0, 'one_time', true],
+    ['ads_maintenance', 'Reklam bakım hizmeti', 1000, 'monthly', false],
+  ];
+  for (const [key, label, amount, period, isGift] of prices) {
+    await client.pricing.upsert({ where: { key }, update: {}, create: { key, label, amountTry: amount, period, isGift } });
+  }
+  const roles: [string, string[]][] = [
+    ['admin', ['*']],
+    ['agent', ['businesses:read', 'conversations:*', 'leads:*']],
+    ['viewer', ['businesses:read', 'reports:read']],
+  ];
+  for (const [name, permissions] of roles) {
+    await client.role.upsert({ where: { name }, update: { permissions }, create: { name, permissions } });
+  }
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (email && password) {
+    const admin = await client.role.findUniqueOrThrow({ where: { name: 'admin' } });
+    await client.user.upsert({
+      where: { email },
+      update: {},
+      create: { email, name: 'Yönetici', passwordHash: hashPassword(password), roleId: admin.id },
+    });
+  }
+  console.log(`Seed tamam: ${DISTRICTS.length} ilçe, ${SECTORS.length} sektör`);
+}
+
+if (require.main === module) {
+  seed().finally(() => prisma.$disconnect());
+}
