@@ -1,0 +1,6 @@
+data/*
+!data/.htaccess
+public/uploads/*
+!public/uploads/.htaccess
+!public/uploads/.gitkeep
+config.local.php
