@@ -1,0 +1,74 @@
+# Müşteri Kazanım Sistemi
+
+İstanbul'daki işletmeleri sektör sektör araştıran, dijital durumlarını analiz eden, demo site hazırlayan ve ilgilenen müşterileri ajansa yönlendiren otomasyon platformu.
+
+Plan ve mimari: proje dokümanı "Müşteri kazanım sistemi: mimari ve geliştirme planı".
+
+## Durum
+
+| Aşama | İçerik | Durum |
+| --- | --- | --- |
+| 1 | Veri tabanı, giriş/2FA/roller, sektör motoru, Google Places araştırması, mükerrer birleştirme, panel | Tamamlandı |
+| 2 | Site ve harita analizi, yapay zekâ notu, demo site üretimi | Sırada |
+| 3 | Yarı otomatik WhatsApp gönderimi, yapay zekâ temsilcisi, Telegram | — |
+| 4 | Raporlar, maliyet limitleri, canlıya alma | — |
+
+## Yapı
+
+```
+apps/api        NestJS REST API (/api)
+apps/worker     BullMQ işçileri: günlük akış, araştırma
+apps/control    Next.js yönetim paneli (/control)
+packages/db     Prisma şeması (40 tablo), migration'lar, seed
+packages/shared Normalizasyon, mükerrer eşleştirme, sektör seçimi, şifreleme
+infra/          Docker, Nginx, yedekleme
+```
+
+## Sunucuya kurulum (Docker Compose)
+
+```sh
+cp .env.example .env          # değerleri doldurun; JWT_SECRET ve ENCRYPTION_KEY için: openssl rand -hex 32
+docker compose up -d --build
+docker compose exec api sh -c "pnpm --filter @mk/db seed"   # 39 ilçe, 43 sektör, fiyatlar, ilk yönetici
+```
+
+Nginx'te mevcut ajans sitesinin server bloğuna `infra/nginx/control.conf` içeriğini ekleyin. Panel `https://ajans-domain.com/control` adresinde açılır.
+
+**Plesk:** Docker eklentisiyle aynı compose dosyası kullanılabilir. Alan adının "Apache & nginx Ayarları" bölümündeki "Ek nginx yönergeleri" alanına `infra/nginx/control.conf` içeriğini yapıştırın. SSL için Plesk'in Let's Encrypt eklentisini kullanın.
+
+## İlk kullanım
+
+1. Panele `ADMIN_EMAIL` / `ADMIN_PASSWORD` ile girin, Genel Ayarlar'dan iki faktörlü doğrulamayı açın.
+2. API Entegrasyonları'na Google Places API anahtarını girin (Google Cloud'da "Places API (New)" etkin olmalı).
+3. İşletme Araştırmaları'ndan ilk araştırmayı elle başlatın veya Otomasyon Ayarları'ndan "Otomatik sektör seçimi" ve "Otomatik işletme araştırması"nı açın (varsayılan: her gece 00.00).
+
+Anahtar girilmemiş entegrasyonlar panelde "Yapılandırma bekleniyor" olarak görünür; araştırma görevleri bu durumda hata nedeniyle "Başarısız" olarak işaretlenir.
+
+## Maliyet notu
+
+Varsayılan ayarla bir sektör günü 39 ilçe × 2 arama terimi = 78 sorgu, her sorgu en fazla 3 sayfa yapar (en fazla 234 istek). Güncel Places API fiyatlarını Google Maps Platform fiyat sayfasından kontrol edin; `SECTOR_MAX_ALIASES` ve `PLACES_MAX_PAGES` ile azaltılabilir.
+
+## Veri kuralları
+
+- Google Places verisinden yalnızca `place_id` kalıcı kimliktir; puan, yorum ve harita bağlantısı `business_sources` içinde `cachedUntil` ile tutulur ve dışa aktarıma girmez. Saklama süresini Google Maps Platform şartlarına göre hukuk danışmanınızla teyit edin.
+- Bulunamayan bilgi tahmin edilmez, boş kalır.
+- Aynı işletme farklı sorgu veya platformdan gelirse telefon, alan adı, platform kimliği ve ad+adres ile tek profilde birleşir; aynı alan adlı farklı ilçedeki şubeler ayrı tutulur.
+
+## Geliştirme ve testler
+
+```sh
+pnpm install
+pnpm --filter @mk/db exec prisma migrate deploy    # DATABASE_URL gerekli
+pnpm --filter @mk/shared test                      # birim testleri
+pnpm --filter @mk/worker test                      # kabul testleri 1, 2, 3, 4, 9 (PostgreSQL + Redis)
+pnpm --filter @mk/api test                         # kabul testi 22 ve panel uç noktaları
+```
+
+Testler varsayılan olarak `postgresql://mk:mk@localhost:5432/mk_test` ve yerel Redis kullanır (`TEST_DATABASE_URL`, `TEST_REDIS_URL` ile değiştirilebilir).
+
+## Yedekleme
+
+```sh
+./infra/backup/backup.sh ./backups          # 14 günden eski yedekler silinir
+./infra/backup/restore.sh backups/mk-...dump
+```

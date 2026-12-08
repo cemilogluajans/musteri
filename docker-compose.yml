@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+
+  api:
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: api }
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    ports: ["127.0.0.1:4000:4000"]
+
+  worker:
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: worker }
+    restart: unless-stopped
+    env_file: .env
+    depends_on: [api]
+
+  control:
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: control }
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      HOSTNAME: 0.0.0.0
+    depends_on: [api]
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  pgdata:
+  redisdata:
