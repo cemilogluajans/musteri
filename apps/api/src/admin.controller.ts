@@ -208,6 +208,7 @@ export class AutomationController {
 
 const INTEGRATIONS: Record<string, { label: string; fields: string[] }> = {
   google_places: { label: 'Google Places API', fields: ['apiKey'] },
+  google_oauth: { label: 'Google OAuth istemcisi (Search Console ve Business Profile)', fields: ['clientId', 'clientSecret'] },
   ai: { label: 'Yapay zekâ sağlayıcısı', fields: ['provider', 'apiKey', 'model', 'baseUrl', 'inputPerMTok', 'outputPerMTok'] },
   whatsapp: { label: 'WhatsApp Business Platform', fields: ['accessToken', 'phoneNumberId', 'wabaId', 'appSecret', 'verifyToken'] },
   telegram: { label: 'Telegram Bot API', fields: ['botToken', 'allowedChatIds'] },

@@ -12,6 +12,7 @@ Plan ve mimari: proje dokümanı "Müşteri kazanım sistemi: mimari ve gelişti
 | 2 | Site ve harita analizi, yapay zekâ notu, demo site üretimi, kalite kontrol, demo sunucusu | Tamamlandı |
 | 3 | Yarı otomatik WhatsApp gönderimi, yapay zekâ temsilcisi, Telegram | — |
 | 4 | Raporlar, maliyet limitleri, canlıya alma | — |
+| SEO | Kendi siteleri ve Google Haritalar profilleri için SEO asistanı: analiz, görevler, ilerleme doğrulama, haftalık rapor | Tamamlandı |
 
 ## Yapı
 
@@ -55,6 +56,18 @@ Otomasyon Ayarları'nda "Otomatik web sitesi analizi" açıksa yeni işletmeler,
 
 Demo metinleri işletme hakkında doğrulanmamış bilgi içermez; görseller temsili simgelerdir ve sayfada "temsili" olarak belirtilir. Formlar ve iletişim butonları demo modunda çalışır, bilgi göndermez.
 
+## SEO asistanı
+
+Panelde **SEO Asistanı** menüsü. Her proje bir site, bir Google Haritalar işletmesi ve/veya bir Search Console mülkünden oluşur.
+
+1. **Google hesabını bağlama (bir kez):** Google Cloud'da OAuth istemcisi (Web uygulaması) açın, Search Console API ve Business Profile API'lerini etkinleştirin, yönlendirme adresi olarak `https://ajans-domain.com/control/api/seo/google/callback` ekleyin. İstemci bilgilerini API Entegrasyonları > "Google OAuth istemcisi" kartına girin, sonra SEO Asistanı > Google hesabı sayfasından bağlayın. Adımlar panelde de yazılı.
+2. **Site / işletme ekleme:** Search Console mülkü ve Business Profile konumu bağlı hesaptan listeden seçilir. Business Profile API onayı yoksa işletme Places ile aranıp eklenir (Places anahtarı gerekir).
+3. **Analiz:** Eklenen proje hemen analiz edilir. Site: robots.txt, sitemap, en fazla 15 sayfa (başlık, meta açıklama, H1, canonical, noindex, schema, Open Graph, alt metin, ince içerik, hız, kırık bağlantı, HTTPS, hedef kelimeler). Haritalar: doğrulama, kategori, açıklama, telefon/site, NAP uyumu, saatler, fotoğraf, yorum sayısı/puan, yanıtsız yorum, gönderi sıklığı. Search Console: fırsat sorguları (4-15. sıra), az tıklanan sayfalar, sitemap hataları, tıklama trendi.
+4. **Görevler ve ilerleme:** Başarısız her kontrol önceliklendirilmiş bir göreve dönüşür (ne yapılacağı açıklamada). "Tamamlandı" işaretlenen görev bir sonraki analizde kontrol edilir: düzeldiyse "Doğrulandı", düzelmediyse yeniden açılır.
+5. **Otomasyon:** Otomasyon Ayarları'nda "SEO analizi" (varsayılan her gün 04.00) ve "SEO raporu" (varsayılan pazartesi 08.00) açılır. Rapor puan değişimini, Search Console ve harita metriklerini, tamamlanan/yeni görevleri ve haftanın öncelikli işlerini içerir; yapay zekâ anahtarı varsa özet onunla yazılır.
+
+Yönlendirme adresi farklıysa `.env` içinde `GOOGLE_REDIRECT_URI` ile değiştirilebilir. Google tokenları şifreli saklanır ve panelden geri okunmaz.
+
 ## Maliyet notu
 
 Google ile her aktif ilçe × 2 arama terimi kadar sorgu yapılır (örneğin sadece İstanbul açıkken 39 × 2 = 78 sorgu), her sorgu en fazla 3 sayfa yapar (en fazla 234 istek). Güncel Places API fiyatlarını Google Maps Platform fiyat sayfasından kontrol edin; `SECTOR_MAX_ALIASES` ve `PLACES_MAX_PAGES` ile azaltılabilir.
@@ -72,7 +85,7 @@ Google ile her aktif ilçe × 2 arama terimi kadar sorgu yapılır (örneğin sa
 pnpm install
 pnpm --filter @mk/db exec prisma migrate deploy    # DATABASE_URL gerekli
 pnpm --filter @mk/shared test                      # birim testleri
-pnpm --filter @mk/worker test                      # kabul testleri 1, 2, 3, 4, 9 (PostgreSQL + Redis)
+pnpm --filter @mk/worker test                      # kabul testleri 1, 2, 3, 4, 9 ve SEO asistanı (PostgreSQL + Redis)
 pnpm --filter @mk/api test                         # kabul testi 22 ve panel uç noktaları
 ```
 

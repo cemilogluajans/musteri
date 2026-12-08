@@ -5,3 +5,4 @@ export * from './crypto';
 export * from './labels';
 export * from './outreach';
 export * from './whatsapp';
+export * from './google';

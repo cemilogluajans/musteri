@@ -99,6 +99,8 @@ export const AUTOMATIONS: [string, string, string | null][] = [
   ['telegram_daily', 'Gün sonu Telegram raporu', '59 23 * * *'],
   ['report_weekly', 'Haftalık rapor', '0 8 * * 1'],
   ['report_monthly', 'Aylık rapor', '0 8 1 * *'],
+  ['seo_audit', 'SEO analizi (siteler ve haritalar)', '0 4 * * *'],
+  ['seo_report', 'SEO raporu', '0 8 * * 1'],
 ];
 
 export const AGENTS: [string, string, string[]][] = [
@@ -112,6 +114,7 @@ export const AGENTS: [string, string, string[]][] = [
   ['sales_agent', 'WhatsApp satış temsilcisi', ['conversations:read', 'messages:write']],
   ['intent_analyst', 'Müşteri niyet analiz uzmanı', ['conversations:read', 'intents:write']],
   ['reporter', 'Raporlama uzmanı', ['reports:write', 'stats:read']],
+  ['seo_specialist', 'SEO uzmanı', ['seo:read', 'seo:write']],
   ['system_auditor', 'Sistem denetçisi', ['logs:read', 'costs:read']],
 ];
 
