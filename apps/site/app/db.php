@@ -23,6 +23,9 @@ function db(): PDO
     if ($fresh) {
         seed($pdo);
     }
+    if ($pdo->query("SELECT value FROM settings WHERE key = 'seed_v2'")->fetchColumn() === false) {
+        seed_v2($pdo);
+    }
     return $pdo;
 }
 
@@ -53,7 +56,7 @@ function save_setting(string $key, string $value): void
 /** @return list<array<string,mixed>> */
 function rows(string $table, bool $onlyActive = true): array
 {
-    $allowed = ['services', 'packages', 'works', 'faqs'];
+    $allowed = ['services', 'packages', 'works', 'faqs', 'team', 'refs', 'posts'];
     if (!in_array($table, $allowed, true)) {
         throw new InvalidArgumentException('table');
     }

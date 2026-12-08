@@ -70,34 +70,41 @@ function admin_tables(): array
     return [
         'hizmetler' => ['table' => 'services', 'title' => 'Hizmetler', 'one' => 'hizmet', 'list' => 'title', 'fields' => [
             'title' => ['Başlık', 'text', true],
-            'description' => ['Açıklama', 'textarea', false],
-            'icon' => ['Simge', 'icon', false],
-            'sort' => ['Sıra', 'number', false],
-            'active' => ['Sitede göster', 'check', false],
-        ]],
-        'fiyatlar' => ['table' => 'packages', 'title' => 'Fiyatlar', 'one' => 'paket', 'list' => 'name', 'fields' => [
-            'name' => ['Paket adı', 'text', true],
-            'price' => ['Fiyat (ör. 15.000 TL)', 'text', true],
-            'period' => ['Dönem (ör. aylık, tek seferlik)', 'text', false],
-            'features' => ['Özellikler (her satıra bir tane)', 'textarea', false],
-            'highlighted' => ['Öne çıkar', 'check', false],
+            'description' => ['Açıklama (şerite tıklanınca açılır)', 'textarea', false],
             'sort' => ['Sıra', 'number', false],
             'active' => ['Sitede göster', 'check', false],
         ]],
         'isler' => ['table' => 'works', 'title' => 'İşler', 'one' => 'iş', 'list' => 'title', 'fields' => [
             'title' => ['Proje adı', 'text', true],
-            'category' => ['Kategori (ör. Web sitesi)', 'text', false],
+            'category' => ['Kategori (İşler sayfasındaki filtre; hizmet adıyla aynı yazın)', 'text', false],
             'description' => ['Kısa açıklama', 'textarea', false],
             'image' => ['Görsel (JPG, PNG, WebP; en fazla 4 MB)', 'image', false],
             'url' => ['Bağlantı (isteğe bağlı)', 'url', false],
             'sort' => ['Sıra', 'number', false],
             'active' => ['Sitede göster', 'check', false],
         ]],
-        'sss' => ['table' => 'faqs', 'title' => 'Sık sorulan sorular', 'one' => 'soru', 'list' => 'question', 'fields' => [
-            'question' => ['Soru', 'text', true],
-            'answer' => ['Cevap', 'textarea', true],
+        'ekip' => ['table' => 'team', 'title' => 'Ekip', 'one' => 'kişi', 'list' => 'name', 'fields' => [
+            'name' => ['Ad soyad', 'text', true],
+            'role' => ['Unvan', 'text', false],
+            'image' => ['Fotoğraf (dikey, ör. 520x706; JPG, PNG, WebP)', 'image', false],
             'sort' => ['Sıra', 'number', false],
             'active' => ['Sitede göster', 'check', false],
+        ]],
+        'referanslar' => ['table' => 'refs', 'title' => 'Referanslar', 'one' => 'referans', 'list' => 'name', 'fields' => [
+            'name' => ['Firma adı', 'text', true],
+            'image' => ['Logo (beyaz/şeffaf PNG önerilir)', 'image', false],
+            'url' => ['Bağlantı (isteğe bağlı)', 'url', false],
+            'sort' => ['Sıra', 'number', false],
+            'active' => ['Sitede göster', 'check', false],
+        ]],
+        'blog' => ['table' => 'posts', 'title' => 'Blog', 'one' => 'yazı', 'list' => 'title', 'fields' => [
+            'title' => ['Başlık', 'text', true],
+            'author' => ['Yazar', 'text', false],
+            'published' => ['Tarih (ör. 08.12.2026)', 'text', false],
+            'image' => ['Görsel (isteğe bağlı)', 'image', false],
+            'content' => ['Yazı (paragrafları boş satırla ayırın)', 'textarea', true],
+            'sort' => ['Sıra (küçük olan üstte)', 'number', false],
+            'active' => ['Yayında', 'check', false],
         ]],
     ];
 }
@@ -118,12 +125,8 @@ function setting_groups(): array
             'hero_text' => ['Alt metin', 'textarea'],
             'ribbon1' => ['Mavi kayan şerit yazısı', 'text'],
             'ribbon2' => ['Yeşil kayan şerit yazısı', 'text'],
-            'stat1_value' => ['Rakam 1 (Hakkımızda bölümünde)', 'text'], 'stat1_label' => ['Rakam 1 açıklaması', 'text'],
-            'stat2_value' => ['Rakam 2', 'text'], 'stat2_label' => ['Rakam 2 açıklaması', 'text'],
-            'stat3_value' => ['Rakam 3', 'text'], 'stat3_label' => ['Rakam 3 açıklaması', 'text'],
         ],
-        'Hakkımızda' => [
-            'about_title' => ['Başlık', 'text'],
+        'Biz bölümü' => [
             'about_text' => ['Metin (paragrafları boş satırla ayırın)', 'textarea'],
         ],
         'İletişim' => [
@@ -136,8 +139,6 @@ function setting_groups(): array
             'address' => ['Adres / bölge', 'text'],
             'working_hours' => ['Çalışma saatleri', 'text'],
             'map_embed' => ['Harita (Google Haritalar > Paylaş > Harita yerleştir kodunu yapıştırın; boş bırakılırsa harita gösterilmez)', 'textarea'],
-            'cta_title' => ['İletişim başlığı', 'text'],
-            'cta_text' => ['İletişim metni', 'textarea'],
         ],
     ];
 }

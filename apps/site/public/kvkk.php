@@ -11,7 +11,7 @@ $company = setting('company_name', 'Cemiloğlu Ajans');
     <h1>KVKK Aydınlatma Metni</h1>
     <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında veri sorumlusu sıfatıyla <?= e($company) ?> tarafından hazırlanmıştır.</p>
     <h2>İşlenen veriler</h2>
-    <p>İletişim formu aracılığıyla ilettiğiniz ad, telefon, işletme adı ve mesaj içeriği ile güvenlik amacıyla IP adresiniz işlenir.</p>
+    <p>Telefon, WhatsApp, e-posta veya sosyal medya üzerinden bizimle paylaştığınız ad, iletişim bilgisi ve mesaj içeriği işlenir.</p>
     <h2>İşleme amacı ve hukuki sebep</h2>
     <p>Verileriniz, talebinize dönüş yapmak ve size teklif sunmak amacıyla, açık rızanıza ve bir sözleşmenin kurulmasıyla doğrudan ilgili olmasına dayanılarak işlenir.</p>
     <h2>Aktarım</h2>

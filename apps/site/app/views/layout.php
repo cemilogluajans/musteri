@@ -32,7 +32,7 @@ function page_head(string $title, string $description = '', string $canonical = 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;800;900&family=DM+Serif+Display:ital@1&display=swap">
-<link rel="stylesheet" href="/assets/css/theme.css?v=1">
+<link rel="stylesheet" href="/assets/css/theme.css?v=2">
 <script type="application/ld+json"><?= json_encode([
     '@context' => 'https://schema.org',
     '@type' => 'ProfessionalService',
@@ -52,10 +52,10 @@ function page_head(string $title, string $description = '', string $canonical = 
     <nav id="menu" class="menu">
       <a href="/#biz">biz</a>
       <a href="/#hizmetler">hizmetler</a>
-      <a href="/#fiyatlar">fiyatlar</a>
-      <?php if (rows('works')): ?><a href="/#isler">işler</a><?php endif; ?>
-      <a href="/#sss">sss</a>
-      <a href="/#iletisim">bize ulaşın</a>
+      <a href="/isler">işler</a>
+      <a href="/#referanslar">referanslar</a>
+      <a href="/blog">blog</a>
+      <a href="#iletisim">bize ulaşın</a>
     </nav>
   </div>
 </header>
@@ -63,21 +63,77 @@ function page_head(string $title, string $description = '', string $canonical = 
 <?php
 }
 
-function page_foot(): void
+function placeholder(string $label = 'görsel'): string
+{
+    return '<div class="ph" role="img" aria-label="' . e($label) . '"><span>' . e($label) . '</span></div>';
+}
+
+function references_band(): void
+{
+    $refs = rows('refs');
+    if (!$refs) {
+        return;
+    } ?>
+<section class="sec blue refs" id="referanslar">
+  <div class="wrap">
+    <h2 class="big-title">referanslarımız<i>.</i></h2>
+    <div class="ref-slider" data-slider>
+      <button class="ref-nav prev" aria-label="Önceki">‹</button>
+      <div class="ref-track">
+        <?php foreach ($refs as $r): $tag = $r['url'] ? 'a' : 'div'; ?>
+          <<?= $tag ?> class="ref"<?= $r['url'] ? ' href="' . e($r['url']) . '" target="_blank" rel="noopener nofollow"' : '' ?>>
+            <?= $r['image'] ? '<img src="/uploads/' . e($r['image']) . '" alt="' . e($r['name']) . '" loading="lazy">' : placeholder('logo') ?>
+          </<?= $tag ?>>
+        <?php endforeach; ?>
+      </div>
+      <button class="ref-nav next" aria-label="Sonraki">›</button>
+    </div>
+  </div>
+</section>
+<?php
+}
+
+function page_foot(bool $refs = true): void
 {
     $site = setting('site_title', 'Cemiloğlu Ajans');
-    ?>
+    if ($refs) {
+        references_band();
+    } ?>
+<section class="sec cream contact" id="iletisim">
+  <div class="wrap">
+    <div class="contact-head">
+      <svg class="contact-arrow" viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4"><path d="M56 4 6 54M6 18v36h36"/></svg>
+      <span class="contact-line"></span>
+      <h2>bize ulaşın<i>.</i></h2>
+    </div>
+    <div class="contact-grid">
+      <p class="contact-logo"><?= logo_text() ?></p>
+      <div>
+        <dl class="contact-list">
+          <div><dt>iletişim.</dt><dd><a href="tel:<?= e(setting('phone')) ?>"><?= e(setting('phone_display')) ?></a></dd></div>
+          <div><dt>whatsapp.</dt><dd><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener">hemen yazın</a></dd></div>
+          <?php if (setting('email') !== ''): ?><div><dt>e-posta.</dt><dd><a href="mailto:<?= e(setting('email')) ?>"><?= e(setting('email')) ?></a></dd></div><?php endif; ?>
+          <?php if (setting('address') !== ''): ?><div><dt>adres.</dt><dd><?= e(setting('address')) ?></dd></div><?php endif; ?>
+          <?php if (setting('instagram') !== ''): ?><div><dt>sosyal medya.</dt><dd><a href="https://instagram.com/<?= e(setting('instagram')) ?>" target="_blank" rel="noopener">instagram</a></dd></div><?php endif; ?>
+        </dl>
+        <?php if ($map = map_embed_src(setting('map_embed'))): ?>
+          <div class="map"><iframe src="<?= e($map) ?>" title="Konum haritası" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
 <footer class="foot">
   <div class="wrap foot-in">
     <span>Copyright © <?= date('Y') ?> <?= e(setting('company_name', $site)) ?></span>
-    <a href="/kvkk">KVKK Aydınlatma Metni</a>
+    <a href="/kvkk">KVKK</a>
   </div>
 </footer>
 <a class="wa-float" href="<?= e(wa_link()) ?>" target="_blank" rel="noopener" aria-label="WhatsApp ile yazın">
   <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>
 </a>
-<script src="/assets/js/site.js?v=2" defer></script>
+<script src="/assets/js/site.js?v=3" defer></script>
 </body>
 </html>
 <?php

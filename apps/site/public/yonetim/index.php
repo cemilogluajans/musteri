@@ -305,10 +305,9 @@ admin_shell($p, $unread, function () use ($p, $tables, $unread) {
         } ?>
         <h1>Hoş geldiniz</h1>
         <div class="tiles">
-          <a class="tile" href="/yonetim/?p=mesajlar"><strong><?= $unread ?></strong><span>okunmamış mesaj</span></a>
           <?php foreach ($tables as $k => $d): ?><a class="tile" href="/yonetim/?p=<?= e($k) ?>"><strong><?= $counts[$k] ?></strong><span><?= e(mb_strtolower($d['title'])) ?></span></a><?php endforeach; ?>
         </div>
-        <p class="muted">Metinleri ve iletişim bilgilerini <a href="/yonetim/?p=ayarlar">Site ayarları</a>'ndan değiştirebilirsiniz. Değişiklikler kaydettiğiniz anda sitede görünür.</p>
+        <p class="muted">Gri kutular ve “ad soyad”, “Proje adı” gibi yazılar yer tutucudur; ilgili bölümden kendi içeriğinizle değiştirin. Metinleri ve iletişim bilgilerini <a href="/yonetim/?p=ayarlar">Site ayarları</a>'ndan değiştirebilirsiniz. Değişiklikler kaydettiğiniz anda sitede görünür.</p>
     <?php }
 });
 
@@ -323,7 +322,10 @@ function admin_auth_page(string $title, callable $body): void
 function admin_shell(string $p, int $unread, callable $body): void
 {
     $flash = flash();
-    $nav = ['panel' => 'Panel', 'mesajlar' => 'Mesajlar', 'ayarlar' => 'Site ayarları', 'hizmetler' => 'Hizmetler', 'fiyatlar' => 'Fiyatlar', 'isler' => 'İşler', 'sss' => 'SSS', 'sifre' => 'Şifre']; ?>
+    $nav = ['panel' => 'Panel', 'ayarlar' => 'Site ayarları', 'hizmetler' => 'Hizmetler', 'ekip' => 'Ekip', 'isler' => 'İşler', 'referanslar' => 'Referanslar', 'blog' => 'Blog', 'sifre' => 'Şifre'];
+    if ($unread > 0 || (int) db()->query('SELECT COUNT(*) FROM messages')->fetchColumn() > 0) {
+        $nav = ['panel' => 'Panel', 'mesajlar' => 'Mesajlar'] + $nav;
+    } ?>
 <!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Yönetim · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.svg"><link rel="stylesheet" href="/assets/css/admin-base.css?v=2"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
 <body class="admin">
