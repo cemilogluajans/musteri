@@ -208,3 +208,89 @@ describe('Gönderilecekler (yarı otomatik WhatsApp)', () => {
     expect((await request(server).patch('/api/settings/outreach').set('Cookie', viewerCookie).send({ dailyCap: 5, sendStartHour: 9, sendEndHour: 18 })).status).toBe(403);
   });
 });
+
+describe('10-12. WhatsApp webhook', () => {
+  const APP_SECRET = 'test-app-secret';
+  let cookie: string[];
+  beforeAll(async () => {
+    cookie = await session('admin@test.local');
+    await request(server).patch('/api/integrations/whatsapp').set('Cookie', cookie)
+      .send({ accessToken: 'tok', phoneNumberId: '111', appSecret: APP_SECRET, verifyToken: 'dogrula-123' });
+  });
+
+  async function post(payload: unknown, secret = APP_SECRET) {
+    const { createHmac } = await import('crypto');
+    const body = JSON.stringify(payload);
+    const sig = 'sha256=' + createHmac('sha256', secret).update(body).digest('hex');
+    return request(server).post('/api/webhooks/whatsapp').set('Content-Type', 'application/json').set('X-Hub-Signature-256', sig).send(body);
+  }
+  const wrap = (field: string, value: Record<string, unknown>) => ({
+    object: 'whatsapp_business_account',
+    entry: [{ id: 'waba', changes: [{ field, value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '905320000000', phone_number_id: '111' }, ...value } }] }],
+  });
+  const inbound = (from: string, id: string, text: string) => wrap('messages', { contacts: [{ wa_id: from, profile: { name: 'Ali' } }], messages: [{ from, id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: text } }] });
+
+  async function business(phone: string) {
+    const sector = await prisma.sector.findUniqueOrThrow({ where: { name: 'Petshoplar' } });
+    const b = await prisma.business.create({ data: { name: `WA ${phone}`, normalizedName: 'wa', sectorId: sector.id, normalizedPhone: phone, status: 'AWAITING_SEND' } });
+    const item = await prisma.outreachItem.create({ data: { businessId: b.id, phone, body: 'Merhaba', status: 'OPENED', openedAt: new Date() } });
+    return { b, item };
+  }
+
+  it('abonelik doğrulaması yalnızca doğru anahtarla geçer', async () => {
+    const ok = await request(server).get('/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=dogrula-123&hub.challenge=42');
+    expect(ok.status).toBe(200);
+    expect(ok.text).toBe('42');
+    expect((await request(server).get('/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=yanlis&hub.challenge=42')).status).toBe(403);
+  });
+
+  it('imzası geçersiz istek reddedilir', async () => {
+    expect((await post(inbound('905321230000', 'wamid.x', 'Merhaba'), 'yanlis-anahtar')).status).toBe(403);
+    expect((await request(server).post('/api/webhooks/whatsapp').send(inbound('905321230000', 'wamid.y', 'x'))).status).toBe(403);
+  });
+
+  it('uygulamadan gönderilen ilk teklif otomatik "gönderildi" olur, teslim ve okundu durumları işlenir, cevap yapay zekâ kuyruğuna girer', async () => {
+    const { b, item } = await business('+905321230001');
+    const echo = wrap('smb_message_echoes', { message_echoes: [{ from: '905320000000', to: '905321230001', id: 'wamid.echo1', timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'Merhaba' } }] });
+    expect((await post(echo)).status).toBe(200);
+    expect((await prisma.outreachItem.findUniqueOrThrow({ where: { id: item.id } })).status).toBe('SENT');
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('OFFER_SENT');
+
+    await post(wrap('messages', { statuses: [{ id: 'wamid.echo1', status: 'read', timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: '905321230001' }] }));
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('MESSAGE_READ');
+
+    const r = await post(inbound('905321230001', 'wamid.in1', 'Merhaba, fiyat nedir?'));
+    expect(r.body).toMatchObject({ processed: 1 });
+    // Aynı webhook ikinci kez gelirse çoğaltmaz.
+    await post(inbound('905321230001', 'wamid.in1', 'Merhaba, fiyat nedir?'));
+    const conv = await prisma.whatsappConversation.findFirstOrThrow({ where: { businessId: b.id }, include: { messages: true } });
+    expect(conv.messages).toHaveLength(2);
+    expect(conv.windowExpiresAt!.getTime()).toBeGreaterThan(Date.now() + 23 * 3600_000);
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('REPLIED');
+    expect(await prisma.contactPermission.count({ where: { businessId: b.id, basis: 'inbound_message' } })).toBe(1);
+
+    const { Queue } = await import('bullmq');
+    const IORedis = (await import('ioredis')).default;
+    const conn = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
+    const q = new Queue('conversation', { connection: conn });
+    const jobs = await q.getJobs(['waiting', 'delayed', 'paused']);
+    expect(jobs.some((j) => j.name === 'sales-reply' && j.data.conversationId === conv.id)).toBe(true);
+    await q.obliterate({ force: true });
+    await q.close();
+    conn.disconnect();
+  });
+
+  it('13. "RET" yazan işletme kalıcı olarak engellenir ve yapay zekâ kapanır', async () => {
+    const { b } = await business('+905321230002');
+    await post(inbound('905321230002', 'wamid.in2', 'RET'));
+    expect(await prisma.optOutRecord.count({ where: { contact: '+905321230002' } })).toBe(1);
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('OPTED_OUT');
+    const conv = await prisma.whatsappConversation.findFirstOrThrow({ where: { businessId: b.id } });
+    expect(conv.aiEnabled).toBe(false);
+  });
+
+  it('tanınmayan numaradan gelen mesaj yapay zekâya verilmez', async () => {
+    const r = await post(inbound('905559999999', 'wamid.unknown', 'Merhaba'));
+    expect(r.body).toMatchObject({ processed: 0, ignored: 1 });
+  });
+});

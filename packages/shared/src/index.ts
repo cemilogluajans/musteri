@@ -4,3 +4,4 @@ export * from './sector-selection';
 export * from './crypto';
 export * from './labels';
 export * from './outreach';
+export * from './whatsapp';

@@ -58,6 +58,8 @@ export const QUEUES = {
   research: 'research',
   analysis: 'analysis',
   demo: 'demo',
+  conversation: 'conversation',
+  notify: 'notify',
 } as const;
 
 export const EMERGENCY_STOP_KEY = 'system:emergency_stop';

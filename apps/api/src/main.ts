@@ -10,7 +10,7 @@ export async function createApp(): Promise<INestApplication> {
   // Zorunlu ayarları başlangıçta doğrula.
   void config.jwtSecret;
   void config.encryptionKey;
-  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'], rawBody: true });
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({ origin: config.corsOrigin, credentials: true });
