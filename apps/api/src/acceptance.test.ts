@@ -89,7 +89,8 @@ describe('Panel uç noktaları', () => {
     const { cookie } = await login('admin@test.local', 'Parola-123');
     await prisma.integrationSetting.deleteMany();
     const list = await request(server).get('/api/integrations').set('Cookie', cookie);
-    expect(list.body.every((i: { status: string }) => i.status === 'Yapılandırma bekleniyor')).toBe(true);
+    expect(list.body.filter((i: { key: string }) => i.key !== 'osm').every((i: { status: string }) => i.status === 'Yapılandırma bekleniyor')).toBe(true);
+    expect(list.body.find((i: { key: string }) => i.key === 'osm').status).toContain('anahtar gerekmez');
     await request(server).patch('/api/integrations/telegram').set('Cookie', cookie).send({ botToken: 'gizli-token-123' }).expect(200);
     const after = await request(server).get('/api/integrations').set('Cookie', cookie);
     expect(JSON.stringify(after.body)).not.toContain('gizli-token-123');

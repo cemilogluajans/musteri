@@ -5,7 +5,8 @@ import { api, fmtDate } from '@/lib/api';
 interface Item { key: string; label: string; enabled: boolean; schedule: string | null; lastRunAt: string | null; lastStatus: string | null }
 
 // Bu aşamada çalışan otomasyonlar. Diğerleri ilgili aşamada etkinleşir.
-const AVAILABLE = new Set(['sector_selection', 'research']);
+const AVAILABLE = new Set(['sector_selection', 'research', 'website_audit', 'demo_generation', 'demo_publish']);
+const BUNDLED: Record<string, string> = { map_audit: 'Site analiziyle birlikte çalışır' };
 
 export default function AutomationPage() {
   const [data, setData] = useState<{ emergencyStop: boolean; items: Item[] } | null>(null);
@@ -35,7 +36,7 @@ export default function AutomationPage() {
           : <button className="btn-danger" onClick={() => emergency(true)}>ACİL DURDUR</button>}
       </div>
       {data.emergencyStop && <div className="rounded-lg bg-red-100 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">Acil durdurma aktif. Kuyruklar duraklatıldı.</div>}
-      <p className="text-sm text-slate-500">Saatler Europe/Istanbul saat dilimindedir (cron biçimi: dakika saat gün ay haftanın günü). Bütün otomasyonlar varsayılan olarak kapalıdır.</p>
+      <p className="text-sm text-slate-500">Site analizi ve demo üretimi, açıksa her 10 dakikada bir sıradaki işletmeleri alır; önceki aşama bitmemiş işletmeye dokunmaz. Saatler Europe/Istanbul saat dilimindedir (cron biçimi: dakika saat gün ay haftanın günü). Bütün otomasyonlar varsayılan olarak kapalıdır.</p>
       <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead><tr><th>Otomasyon</th><th>Zamanlama</th><th>Son çalışma</th><th>Son durum</th><th>Durum</th></tr></thead>
@@ -52,7 +53,7 @@ export default function AutomationPage() {
                   <td className="text-slate-500">{i.lastStatus ?? '—'}</td>
                   <td>{available
                     ? <button className={i.enabled ? 'btn-primary' : 'btn-ghost'} onClick={() => toggle(i)}>{i.enabled ? 'Açık' : 'Kapalı'}</button>
-                    : <span className="text-xs text-slate-500">Sonraki aşamada</span>}</td>
+                    : <span className="text-xs text-slate-500">{BUNDLED[i.key] ?? 'Sonraki aşamada'}</span>}</td>
                 </tr>
               );
             })}

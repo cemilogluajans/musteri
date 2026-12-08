@@ -1,5 +1,5 @@
 export interface PlaceRecord {
-  provider: 'GOOGLE_PLACES' | 'YANDEX' | 'APPLE' | 'DIRECTORY';
+  provider: 'GOOGLE_PLACES' | 'OSM' | 'YANDEX' | 'APPLE' | 'DIRECTORY';
   externalId: string;
   name: string;
   address: string | null;
@@ -11,6 +11,14 @@ export interface PlaceRecord {
   rating: number | null;
   reviewCount: number | null;
   rankPosition: number;
+  email?: string | null;
+  openingHours?: string | null;
+}
+
+export interface SearchContext {
+  sectorSlug: string;
+  district: string;
+  nameTerms: string[];
 }
 
 export interface SearchResult {
@@ -20,7 +28,7 @@ export interface SearchResult {
 
 export interface BusinessDataProvider {
   readonly key: PlaceRecord['provider'];
-  search(query: string): Promise<SearchResult>;
+  search(query: string, ctx?: SearchContext): Promise<SearchResult>;
 }
 
 export class ProviderNotConfiguredError extends Error {

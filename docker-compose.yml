@@ -32,6 +32,13 @@ services:
     env_file: .env
     depends_on: [api]
 
+  demos:
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: demos }
+    restart: unless-stopped
+    env_file: .env
+    depends_on: [api]
+    ports: ["127.0.0.1:4100:4100"]
+
   control:
     build: { context: ., dockerfile: infra/docker/Dockerfile, target: control }
     restart: unless-stopped

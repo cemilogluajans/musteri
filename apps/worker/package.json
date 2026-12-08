@@ -10,12 +10,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@mk/ai": "workspace:*",
     "@mk/db": "workspace:*",
+    "@mk/demo-templates": "workspace:*",
     "@mk/shared": "workspace:*",
     "bullmq": "^5.30.0",
-    "ioredis": "^5.4.0"
+    "cheerio": "^1.2.0",
+    "ioredis": "^5.4.0",
+    "playwright-core": "1.65.2"
   },
   "devDependencies": {
+    "@mk/demos": "workspace:*",
     "@types/node": "^22.0.0",
     "typescript": "^5.6.0",
     "vitest": "^3.2.0"

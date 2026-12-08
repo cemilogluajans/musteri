@@ -56,6 +56,8 @@ export const AUTOMATION_LABELS: Record<string, string> = {
 export const QUEUES = {
   orchestrator: 'orchestrator',
   research: 'research',
+  analysis: 'analysis',
+  demo: 'demo',
 } as const;
 
 export const EMERGENCY_STOP_KEY = 'system:emergency_stop';

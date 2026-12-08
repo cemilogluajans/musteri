@@ -143,7 +143,7 @@ export class AutomationController {
 
 const INTEGRATIONS: Record<string, { label: string; fields: string[] }> = {
   google_places: { label: 'Google Places API', fields: ['apiKey'] },
-  ai: { label: 'Yapay zekâ sağlayıcısı', fields: ['provider', 'apiKey', 'model'] },
+  ai: { label: 'Yapay zekâ sağlayıcısı', fields: ['provider', 'apiKey', 'model', 'baseUrl', 'inputPerMTok', 'outputPerMTok'] },
   whatsapp: { label: 'WhatsApp Business Platform', fields: ['accessToken', 'phoneNumberId', 'wabaId', 'appSecret', 'verifyToken'] },
   telegram: { label: 'Telegram Bot API', fields: ['botToken', 'allowedChatIds'] },
 };
@@ -156,10 +156,15 @@ export class IntegrationsController {
   @RequirePermission('integrations:read')
   async list() {
     const rows = await this.prisma.integrationSetting.findMany();
-    return Object.entries(INTEGRATIONS).map(([key, meta]) => {
+    const google = rows.find((x) => x.key === 'google_places')?.isConfigured || !!process.env.GOOGLE_PLACES_API_KEY;
+    const osm = {
+      key: 'osm', label: 'OpenStreetMap (Overpass)', fields: [] as string[], isConfigured: true, updatedAt: null,
+      status: google ? 'Hazır (Google anahtarı olduğu için yedekte)' : 'Aktif araştırma kaynağı · anahtar gerekmez · © OpenStreetMap katkıda bulunanlar',
+    };
+    return [osm, ...Object.entries(INTEGRATIONS).map(([key, meta]) => {
       const r = rows.find((x) => x.key === key);
       return { key, label: meta.label, fields: meta.fields, isConfigured: !!r?.isConfigured, status: r?.isConfigured ? 'Yapılandırıldı' : 'Yapılandırma bekleniyor', updatedAt: r?.updatedAt ?? null };
-    });
+    })];
   }
 
   /** Değerler şifrelenerek saklanır ve hiçbir uç noktadan geri okunmaz. */

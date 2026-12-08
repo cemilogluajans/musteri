@@ -39,6 +39,7 @@ enum CustomerStatus {
 
 enum DataProvider {
   GOOGLE_PLACES
+  OSM
   YANDEX
   APPLE
   DIRECTORY

@@ -19,6 +19,7 @@
     "bullmq": "^5.30.0",
     "cookie-parser": "^1.4.7",
     "exceljs": "^4.4.0",
+    "fflate": "^0.8.4",
     "helmet": "^8.0.0",
     "ioredis": "^5.4.0",
     "jsonwebtoken": "^9.0.2",

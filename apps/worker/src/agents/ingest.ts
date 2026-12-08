@@ -99,6 +99,7 @@ export async function ingestRecord(prisma: PrismaClient, rec: PlaceRecord, ctx: 
           address: current.address ?? rec.address,
           neighborhood: current.neighborhood ?? rec.neighborhood,
           districtId: current.districtId ?? districtId,
+          openingHours: current.openingHours ?? (rec.openingHours ? [rec.openingHours] : undefined),
           lastCheckedAt: new Date(),
         },
       });
@@ -114,6 +115,7 @@ export async function ingestRecord(prisma: PrismaClient, rec: PlaceRecord, ctx: 
           normalizedPhone: phone,
           websiteUrl: rec.website,
           websiteDomain: domain,
+          openingHours: rec.openingHours ? [rec.openingHours] : undefined,
           status: 'NEW_BUSINESS',
           lastCheckedAt: new Date(),
         },
@@ -133,6 +135,13 @@ export async function ingestRecord(prisma: PrismaClient, rec: PlaceRecord, ctx: 
         where: { businessId_channel_value: { businessId, channel: 'PHONE', value: phone } },
         update: {},
         create: { businessId, channel: 'PHONE', value: phone, source: rec.provider as DataProvider, isWhatsapp: phone.startsWith('+905') ? null : false },
+      });
+    }
+    if (rec.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rec.email)) {
+      await tx.businessContact.upsert({
+        where: { businessId_channel_value: { businessId, channel: 'EMAIL', value: rec.email.toLowerCase() } },
+        update: {},
+        create: { businessId, channel: 'EMAIL', value: rec.email.toLowerCase(), source: rec.provider as DataProvider },
       });
     }
     return { businessId, isNew };

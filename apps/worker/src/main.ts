@@ -5,17 +5,26 @@ import { PrismaClient } from '@mk/db';
 import { EMERGENCY_STOP_KEY, QUEUES } from '@mk/shared';
 import { chooseSector, istanbulToday, planResearch } from './orchestrator/daily';
 import { runResearchJob } from './orchestrator/research-job';
-import { createProviderFactory, ProviderFactory } from './providers/registry';
+import { activeResearchProvider, createProviderFactory, ProviderFactory } from './providers/registry';
 import { ProviderNotConfiguredError, RateLimitError } from './providers/types';
+import { AiRunner, createAiRunner } from './agents/ai-config';
+import { runAnalysis } from './agents/analysis-job';
+import { demoSettingsFromEnv, DemoSettings, generateDemo } from './agents/demo-job';
+import { Fetcher } from './agents/website-audit';
 
 export interface WorkerDeps {
   prisma: PrismaClient;
   redis: IORedis;
   providers: ProviderFactory;
+  ai?: AiRunner;
+  demoSettings?: DemoSettings;
+  fetcher?: Fetcher;
 }
 
-export function startWorkers({ prisma, redis, providers }: WorkerDeps) {
+export function startWorkers({ prisma, redis, providers, ai = async () => null, demoSettings = demoSettingsFromEnv(), fetcher }: WorkerDeps) {
   const researchQueue = new Queue(QUEUES.research, { connection: redis });
+  const analysisQueue = new Queue(QUEUES.analysis, { connection: redis });
+  const demoQueue = new Queue(QUEUES.demo, { connection: redis });
   const stopped = async () => (await redis.get(EMERGENCY_STOP_KEY)) === '1';
 
   const log = (level: string, message: string, context?: object) =>
@@ -36,7 +45,8 @@ export function startWorkers({ prisma, redis, providers }: WorkerDeps) {
           await log('warn', 'Araştırılacak uygun sektör bulunamadı');
           return { skipped: 'no_sector' };
         }
-        const plan = await planResearch(prisma, sector.id, today, Number(process.env.SECTOR_MAX_ALIASES ?? 2));
+        const providerKey = job.data.provider ?? (await activeResearchProvider(prisma));
+        const plan = await planResearch(prisma, sector.id, today, Number(process.env.SECTOR_MAX_ALIASES ?? 2), providerKey);
         const researchAuto = await prisma.automationSetting.findUnique({ where: { key: 'research' } });
         if (job.data.manual || researchAuto?.enabled) {
           await researchQueue.addBulk(
@@ -51,6 +61,7 @@ export function startWorkers({ prisma, redis, providers }: WorkerDeps) {
         await log('info', `Günün sektörü: ${plan.sectorName}`, { jobs: plan.jobIds.length });
         return plan;
       }
+      if (job.name === 'pipeline-tick') return pipelineTick();
       throw new UnrecoverableError(`Bilinmeyen görev: ${job.name}`);
     },
     { connection: redis, concurrency: 1 },
@@ -79,7 +90,52 @@ export function startWorkers({ prisma, redis, providers }: WorkerDeps) {
   );
 
   research.on('failed', (job, err) => void log('error', `Araştırma görevi başarısız: ${err.message}`, { jobId: job?.id }));
-  return { orchestrator, research, researchQueue };
+
+  const jobOpts = { attempts: 3, backoff: { type: 'exponential' as const, delay: 30_000 }, removeOnComplete: 1000, removeOnFail: 5000 };
+
+  /** Analiz ve demo aşamalarını otomasyon ayarlarına göre besler. Önceki aşama bitmeden sonraki başlamaz. */
+  async function pipelineTick() {
+    const settings = await prisma.automationSetting.findMany({ where: { key: { in: ['website_audit', 'demo_generation', 'demo_publish'] } } });
+    const on = (k: string) => settings.find((s) => s.key === k)?.enabled ?? false;
+    let analysis = 0;
+    let demos = 0;
+    if (on('website_audit')) {
+      const rows = await prisma.business.findMany({ where: { status: 'NEW_BUSINESS' }, select: { id: true }, take: 200, orderBy: { createdAt: 'asc' } });
+      await analysisQueue.addBulk(rows.map((r) => ({ name: 'analysis', data: { businessId: r.id }, opts: { ...jobOpts, jobId: `analysis-${r.id}` } })));
+      analysis = rows.length;
+    }
+    if (on('demo_generation')) {
+      const rows = await prisma.business.findMany({ where: { status: 'ANALYSIS_DONE', demos: { none: { isActive: true, status: { in: ['PUBLISHED', 'DRAFT', 'GENERATING'] } } } }, select: { id: true }, take: 100, orderBy: { updatedAt: 'asc' } });
+      await demoQueue.addBulk(rows.map((r) => ({ name: 'demo', data: { businessId: r.id, publish: on('demo_publish') }, opts: { ...jobOpts, jobId: `demo-${r.id}-${Date.now()}` } })));
+      demos = rows.length;
+    }
+    return { analysis, demos };
+  }
+
+  const analysisWorker = new Worker(
+    QUEUES.analysis,
+    async (job) => {
+      if (await stopped()) throw new Error('Acil durdurma aktif');
+      const out = await runAnalysis(prisma, job.data.businessId, { fetcher, ai });
+      await prisma.automationSetting.update({ where: { key: 'website_audit' }, data: { lastRunAt: new Date(), lastStatus: 'Çalışıyor' } }).catch(() => undefined);
+      return out;
+    },
+    { connection: redis, concurrency: Number(process.env.ANALYSIS_CONCURRENCY ?? 4) },
+  );
+
+  const demoWorker = new Worker(
+    QUEUES.demo,
+    async (job) => {
+      if (await stopped()) throw new Error('Acil durdurma aktif');
+      const demo = await generateDemo(prisma, job.data.businessId, { ai, settings: demoSettings, publish: job.data.publish });
+      await prisma.automationSetting.update({ where: { key: 'demo_generation' }, data: { lastRunAt: new Date(), lastStatus: 'Çalışıyor' } }).catch(() => undefined);
+      return { demoId: demo.id, status: demo.status };
+    },
+    { connection: redis, concurrency: Number(process.env.DEMO_CONCURRENCY ?? 2) },
+  );
+  for (const w of [analysisWorker, demoWorker]) w.on('failed', (job, err) => void log('error', `${w.name} görevi başarısız: ${err.message}`, { jobId: job?.id }));
+
+  return { orchestrator, research, researchQueue, analysisWorker, demoWorker, analysisQueue, demoQueue, pipelineTick };
 }
 
 /** automation_settings içindeki zamanlamayı BullMQ zamanlayıcısına yansıtır (Europe/Istanbul). */
@@ -91,6 +147,8 @@ export async function syncSchedules(prisma: PrismaClient, redis: IORedis) {
   } else {
     await q.removeJobScheduler('daily-run');
   }
+  // Analiz/demo besleyicisi her 10 dakikada bir çalışır; ayarlar kapalıysa iş yapmaz.
+  await q.upsertJobScheduler('pipeline-tick', { every: 10 * 60_000 }, { name: 'pipeline-tick', data: {} });
   await q.close();
 }
 
@@ -99,7 +157,7 @@ if (require.main === module) {
   const redis = new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: null });
   const key = process.env.ENCRYPTION_KEY;
   if (!key) throw new Error('ENCRYPTION_KEY ortam değişkeni tanımlı değil');
-  startWorkers({ prisma, redis, providers: createProviderFactory(prisma, key) });
+  startWorkers({ prisma, redis, providers: createProviderFactory(prisma, key), ai: createAiRunner(prisma, key) });
   const sync = () => syncSchedules(prisma, redis).catch((e) => console.error('Zamanlama senkronu hatası', e));
   void sync();
   setInterval(sync, 60_000);

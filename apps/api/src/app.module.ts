@@ -7,6 +7,7 @@ import {
 } from './admin.controller';
 import { AuthController } from './auth.controller';
 import { BusinessesController } from './businesses.controller';
+import { BusinessActionsController, DemosController } from './demos.controller';
 import { AuthGuard, CommonModule } from './common';
 import { PrismaModule } from './prisma.service';
 import { QueueModule } from './queue.service';
@@ -14,7 +15,7 @@ import { QueueModule } from './queue.service';
 @Module({
   imports: [PrismaModule, QueueModule, CommonModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
   controllers: [
-    HealthController, AuthController, BusinessesController, SectorsController, DistrictsController,
+    HealthController, AuthController, BusinessActionsController, BusinessesController, DemosController, SectorsController, DistrictsController,
     ResearchController, AutomationController, IntegrationsController, OverviewController,
   ],
   providers: [

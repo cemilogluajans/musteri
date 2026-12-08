@@ -8,8 +8,8 @@ Plan ve mimari: proje dokümanı "Müşteri kazanım sistemi: mimari ve gelişti
 
 | Aşama | İçerik | Durum |
 | --- | --- | --- |
-| 1 | Veri tabanı, giriş/2FA/roller, sektör motoru, Google Places araştırması, mükerrer birleştirme, panel | Tamamlandı |
-| 2 | Site ve harita analizi, yapay zekâ notu, demo site üretimi | Sırada |
+| 1 | Veri tabanı, giriş/2FA/roller, sektör motoru, işletme araştırması, mükerrer birleştirme, panel | Tamamlandı |
+| 2 | Site ve harita analizi, yapay zekâ notu, demo site üretimi, kalite kontrol, demo sunucusu | Tamamlandı |
 | 3 | Yarı otomatik WhatsApp gönderimi, yapay zekâ temsilcisi, Telegram | — |
 | 4 | Raporlar, maliyet limitleri, canlıya alma | — |
 
@@ -19,8 +19,11 @@ Plan ve mimari: proje dokümanı "Müşteri kazanım sistemi: mimari ve gelişti
 apps/api        NestJS REST API (/api)
 apps/worker     BullMQ işçileri: günlük akış, araştırma
 apps/control    Next.js yönetim paneli (/control)
+apps/demos      Demo site sunucusu (ayrı alt alan adı, noindex)
 packages/db     Prisma şeması (40 tablo), migration'lar, seed
 packages/shared Normalizasyon, mükerrer eşleştirme, sektör seçimi, şifreleme
+packages/ai     Yapılandırılabilir model sağlayıcı (OpenAI, Anthropic, uyumlu API'ler), istemler
+packages/demo-templates  Sektör grupları, paletler, düzenler, demo HTML üretici
 infra/          Docker, Nginx, yedekleme
 ```
 
@@ -32,6 +35,8 @@ docker compose up -d --build
 docker compose exec api sh -c "pnpm --filter @mk/db seed"   # 39 ilçe, 43 sektör, fiyatlar, ilk yönetici
 ```
 
+Demo siteler için `infra/nginx/demos.conf` ile ayrı bir alt alan adı (ör. `demo.ajans-domain.com`) açın ve `.env` içinde `DEMO_BASE_URL` olarak girin.
+
 Nginx'te mevcut ajans sitesinin server bloğuna `infra/nginx/control.conf` içeriğini ekleyin. Panel `https://ajans-domain.com/control` adresinde açılır.
 
 **Plesk:** Docker eklentisiyle aynı compose dosyası kullanılabilir. Alan adının "Apache & nginx Ayarları" bölümündeki "Ek nginx yönergeleri" alanına `infra/nginx/control.conf` içeriğini yapıştırın. SSL için Plesk'in Let's Encrypt eklentisini kullanın.
@@ -39,10 +44,16 @@ Nginx'te mevcut ajans sitesinin server bloğuna `infra/nginx/control.conf` içer
 ## İlk kullanım
 
 1. Panele `ADMIN_EMAIL` / `ADMIN_PASSWORD` ile girin, Genel Ayarlar'dan iki faktörlü doğrulamayı açın.
-2. API Entegrasyonları'na Google Places API anahtarını girin (Google Cloud'da "Places API (New)" etkin olmalı).
+2. Araştırma kaynağı: anahtar girilmezse OpenStreetMap kullanılır (ücretsiz, anahtarsız; kapsamı Google'dan düşüktür). Google Places API anahtarı girildiğinde sistem otomatik olarak Google'a geçer. Yapay zekâ anahtarı girilmezse analiz notları ve demo metinleri kural tabanlı/şablon metinlerle üretilir.
 3. İşletme Araştırmaları'ndan ilk araştırmayı elle başlatın veya Otomasyon Ayarları'ndan "Otomatik sektör seçimi" ve "Otomatik işletme araştırması"nı açın (varsayılan: her gece 00.00).
 
 Anahtar girilmemiş entegrasyonlar panelde "Yapılandırma bekleniyor" olarak görünür; araştırma görevleri bu durumda hata nedeniyle "Başarısız" olarak işaretlenir.
+
+## Analiz ve demo akışı
+
+Otomasyon Ayarları'nda "Otomatik web sitesi analizi" açıksa yeni işletmeler, "Otomatik demo üretimi" açıksa analizi biten işletmeler her 10 dakikada bir sıraya alınır. "Otomatik demo yayını" kapalıysa demolar taslak kalır ve panelden yayınlanır. Her demo kalite kontrolden geçer: bilgilendirme alanı, noindex, mobil/tablet/masaüstü taşma, sayfa içi bağlantılar ve doğrulanmamış iddia (yorum, ödül, yıl, fiyat, indirim) kontrolü. Geçemeyen demo yayınlanmaz.
+
+Demo metinleri işletme hakkında doğrulanmamış bilgi içermez; görseller temsili simgelerdir ve sayfada "temsili" olarak belirtilir. Formlar ve iletişim butonları demo modunda çalışır, bilgi göndermez.
 
 ## Maliyet notu
 
@@ -50,6 +61,7 @@ Varsayılan ayarla bir sektör günü 39 ilçe × 2 arama terimi = 78 sorgu, her
 
 ## Veri kuralları
 
+- OpenStreetMap verisi ODbL lisanslıdır: © OpenStreetMap katkıda bulunanlar. Veriler ajans içinde kullanılır; veri tabanı dışarıya dağıtılırsa ODbL koşulları geçerlidir.
 - Google Places verisinden yalnızca `place_id` kalıcı kimliktir; puan, yorum ve harita bağlantısı `business_sources` içinde `cachedUntil` ile tutulur ve dışa aktarıma girmez. Saklama süresini Google Maps Platform şartlarına göre hukuk danışmanınızla teyit edin.
 - Bulunamayan bilgi tahmin edilmez, boş kalır.
 - Aynı işletme farklı sorgu veya platformdan gelirse telefon, alan adı, platform kimliği ve ad+adres ile tek profilde birleşir; aynı alan adlı farklı ilçedeki şubeler ayrı tutulur.

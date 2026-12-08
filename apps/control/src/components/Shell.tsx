@@ -11,6 +11,7 @@ const MENU = [
   { href: '/sektorler', label: 'Sektörler' },
   { href: '/ilceler', label: 'İlçeler' },
   { href: '/arastirmalar', label: 'İşletme Araştırmaları' },
+  { href: '/demolar', label: 'Demo İnternet Siteleri' },
   { href: '/otomasyon', label: 'Otomasyon Ayarları' },
   { href: '/entegrasyonlar', label: 'API Entegrasyonları' },
   { href: '/ayarlar', label: 'Genel Ayarlar' },

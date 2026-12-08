@@ -9,6 +9,8 @@ export class QueueService implements OnModuleDestroy {
   readonly redis = new IORedis(config.redisUrl, { maxRetriesPerRequest: null });
   readonly orchestrator = new Queue(QUEUES.orchestrator, { connection: this.redis });
   readonly research = new Queue(QUEUES.research, { connection: this.redis });
+  readonly analysis = new Queue(QUEUES.analysis, { connection: this.redis });
+  readonly demo = new Queue(QUEUES.demo, { connection: this.redis });
 
   async isStopped(): Promise<boolean> {
     return (await this.redis.get(EMERGENCY_STOP_KEY)) === '1';
@@ -16,12 +18,12 @@ export class QueueService implements OnModuleDestroy {
 
   async emergencyStop(): Promise<void> {
     await this.redis.set(EMERGENCY_STOP_KEY, '1');
-    await Promise.all([this.orchestrator.pause(), this.research.pause()]);
+    await Promise.all([this.orchestrator.pause(), this.research.pause(), this.analysis.pause(), this.demo.pause()]);
   }
 
   async resume(): Promise<void> {
     await this.redis.del(EMERGENCY_STOP_KEY);
-    await Promise.all([this.orchestrator.resume(), this.research.resume()]);
+    await Promise.all([this.orchestrator.resume(), this.research.resume(), this.analysis.resume(), this.demo.resume()]);
   }
 
   async counts() {
@@ -33,7 +35,7 @@ export class QueueService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await Promise.all([this.orchestrator.close(), this.research.close()]);
+    await Promise.all([this.orchestrator.close(), this.research.close(), this.analysis.close(), this.demo.close()]);
     this.redis.disconnect();
   }
 }

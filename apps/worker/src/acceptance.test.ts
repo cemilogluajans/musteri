@@ -84,7 +84,7 @@ describe('Kabul testleri (1. aşama)', () => {
     const events = new QueueEvents(QUEUES.research, { connection: redis });
     await events.waitUntilReady();
 
-    await orchestrator.add('daily-run', { sectorId: sector.id, manual: true });
+    await orchestrator.add('daily-run', { sectorId: sector.id, manual: true, provider: 'GOOGLE_PLACES' });
     const deadline = Date.now() + 45_000;
     while (Date.now() < deadline) {
       const pending = await prisma.researchJob.count({ where: { sectorId: sector.id, status: { in: ['PENDING', 'RUNNING'] } } });
