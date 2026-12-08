@@ -8,6 +8,7 @@ const UPLOAD_DIR = APP_ROOT . '/public/uploads';
 $config = [
     'db_path' => DATA_DIR . '/site.sqlite',
     'base_url' => '',
+    'site_url' => 'https://cemilogluajans.com',
 ];
 if (is_file(APP_ROOT . '/config.local.php')) {
     $config = array_merge($config, require APP_ROOT . '/config.local.php');

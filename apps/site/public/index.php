@@ -8,11 +8,12 @@ $team = rows('team');
 $works = array_slice(rows('works'), 0, 3);
 $colors = ['blue', 'red', 'cyan', 'green'];
 
-page_head(setting('site_title', 'Cemiloğlu Ajans'), '', '/', 'home');
+page_head(setting('site_title', 'Cemiloğlu Reklam Ajansı'), '', '/', 'home');
 ?>
 <section class="hero">
   <div class="wrap hero-in">
     <h1 class="hero-title">
+      <?php if (setting('seo_tagline') !== ''): ?><small class="tagline"><?= e(setting('seo_tagline')) ?></small><?php endif; ?>
       <span class="l1"><?= e(setting('hero_line1', 'PREMİUM')) ?></span>
       <span class="l2"><?= star('hero-star') ?><?= e(setting('hero_line2', 'REKLAM')) ?></span>
       <span class="l3"><?= e(setting('hero_accent', 'AJANSI')) ?><?= burst('hero-burst', 22, 200, 340) ?></span>
@@ -28,7 +29,8 @@ page_head(setting('site_title', 'Cemiloğlu Ajans'), '', '/', 'home');
 <section class="sec cream about" id="biz">
   <div class="wrap about-in">
     <h2 class="side-label">biz</h2>
-    <div class="about-text"><?= paragraphs(setting('about_text')) ?></div>
+    <div class="about-text">
+      <h2 class="sub-title">Mersin'in dijital reklam ajansı</h2><?= paragraphs(setting('about_text')) ?></div>
     <?= burst('about-burst', 26, 110, 250) ?>
   </div>
 </section>

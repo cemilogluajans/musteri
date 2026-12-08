@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
 require APP_ROOT . '/app/views/layout.php';
 
-page_head('KVKK Aydınlatma Metni', '', '/kvkk');
+page_head('KVKK Aydınlatma Metni', '', '/kvkk', 'inner');
 $company = setting('company_name', 'Cemiloğlu Ajans');
 ?>
 <section class="sec cream legal">

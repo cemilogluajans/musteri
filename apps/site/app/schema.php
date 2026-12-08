@@ -157,3 +157,39 @@ function seed(PDO $pdo): void
         $st->execute([$f[0], $f[1], $i]);
     }
 }
+
+/** Mersin address, company name and local SEO defaults. Only replaces values still at an earlier default. */
+function seed_v3(PDO $pdo): void
+{
+    $about = "Mersin'de işletmelerin dijitaldeki yüzünü kuruyoruz. Müşterileriniz sizi önce telefonda arıyor: Google'da, haritada, Instagram'da. Orada yoksanız ya da sayfanız eski kalmışsa, o müşteri rakibinize gidiyor.\n\nCemiloğlu Reklam Ajansı olarak Akdeniz'den tüm Mersin'e web tasarım, Google reklamları, sosyal medya yönetimi ve kurumsal kimlik hizmeti veriyoruz. Hızlı açılan, mobilde iyi görünen siteler kuruyor; onları doğru reklamlarla destekliyor, sonucu rakamlarla gösteriyoruz.";
+    $updates = [
+        'site_title' => ['Cemiloğlu Reklam Ajansı', ['Cemiloğlu Ajans']],
+        'company_name' => ['Cemiloğlu Reklam Ajansı Web Tasarım & Reklam', ['Cemiloğlu Ajans']],
+        'address' => ['Cami Şerif Mahallesi No: 8, Akdeniz / Mersin', ['İstanbul', 'İstanbul, Türkiye', '']],
+        'meta_description' => ['Mersin reklam ajansı Cemiloğlu: web tasarım, Google Ads, sosyal medya yönetimi ve kurumsal kimlik. Akdeniz, Mersin. Hemen arayın: 0531 841 03 47.', [null]],
+        'about_text' => [$about, [null]],
+        'seo_title' => ['Mersin Reklam Ajansı ve Web Tasarım | Cemiloğlu Reklam Ajansı', ['']],
+        'seo_tagline' => ['mersin reklam ajansı · web tasarım', ['']],
+        'whatsapp_text' => ['Merhaba, Mersin\'deki işletmem için web sitesi ve reklam hizmetleriniz hakkında bilgi almak istiyorum.', [null]],
+    ];
+    $get = $pdo->prepare('SELECT value FROM settings WHERE key = ?');
+    $put = $pdo->prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    foreach ($updates as $key => [$value, $olds]) {
+        $get->execute([$key]);
+        $cur = $get->fetchColumn();
+        $isOldSeed = $cur === false || in_array($cur, $olds, true)
+            || ($olds === [null] && in_array($key, ['meta_description', 'about_text', 'whatsapp_text'], true) && (str_contains((string) $cur, 'İstanbul') || str_starts_with((string) $cur, 'Müşterileriniz sizi önce') || $cur === 'Merhaba, web sitesi ve reklam hizmetleriniz hakkında bilgi almak istiyorum.'));
+        if ($isOldSeed) {
+            $put->execute([$key, $value]);
+        }
+    }
+    $svc = [
+        'Dijital tasarım' => ['Hızlı açılan, mobilde kusursuz görünen web siteleri ve sosyal medya tasarımları. Ziyaretçiyi müşteriye çeviren sade arayüzler.', 'Mersin\'de işletmeler için hızlı açılan, mobilde kusursuz görünen web siteleri ve sosyal medya tasarımları. Ziyaretçiyi müşteriye çeviren sade arayüzler.'],
+        'Dijital pazarlama' => ['Google Ads, Google Haritalar ve sosyal medya reklamları. Bütçenizi doğru kitleye harcıyor, sonucu her ay raporluyoruz.', 'Google Ads, Google Haritalar ve sosyal medya reklamlarıyla Mersin\'de sizi arayan müşterinin karşısına çıkıyoruz. Bütçenizi doğru kitleye harcıyor, sonucu her ay raporluyoruz.'],
+    ];
+    $st = $pdo->prepare('UPDATE services SET description = ? WHERE title = ? AND description = ?');
+    foreach ($svc as $title => [$old, $new]) {
+        $st->execute([$new, $title, $old]);
+    }
+    $pdo->exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('seed_v3', '1')");
+}

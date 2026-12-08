@@ -115,7 +115,9 @@ function setting_groups(): array
         'Genel' => [
             'site_title' => ['Site adı', 'text'],
             'company_name' => ['Şirket unvanı (alt bilgi ve KVKK)', 'text'],
+            'seo_title' => ['Google başlığı (ana sayfa, 60 karakter civarı)', 'text'],
             'meta_description' => ['Google açıklaması (150 karakter civarı)', 'textarea'],
+            'seo_tagline' => ['Büyük başlığın üstündeki küçük yazı (ör. mersin reklam ajansı · web tasarım)', 'text'],
         ],
         'Giriş bölümü' => [
             'logo_text' => ['Logo yazısı (sonuna nokta otomatik eklenir)', 'text'],

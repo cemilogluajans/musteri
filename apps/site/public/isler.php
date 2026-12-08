@@ -5,7 +5,7 @@ require APP_ROOT . '/app/views/layout.php';
 
 $works = rows('works');
 $cats = array_values(array_unique(array_filter(array_map(fn ($w) => trim($w['category']), $works))));
-page_head('İşler', '', '/isler', 'inner');
+page_head('İşler: Mersin Web Tasarım ve Reklam Çalışmaları', 'Cemiloğlu Reklam Ajansı\'nın Mersin\'deki web tasarım, kurumsal kimlik ve reklam çalışmaları.', '/isler', 'inner');
 ?>
 <section class="sec dark page">
   <div class="wrap">

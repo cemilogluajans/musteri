@@ -11,6 +11,7 @@ RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
 RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
 # /kvkk -> kvkk.php
 RewriteRule ^kvkk/?$ kvkk.php [L]
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
 RewriteRule ^isler/?$ isler.php [L]
 RewriteRule ^blog/?$ blog.php [L]
 RewriteRule ^blog/([0-9]+)/?$ blog.php?id=$1 [L,QSA]

@@ -26,6 +26,9 @@ function db(): PDO
     if ($pdo->query("SELECT value FROM settings WHERE key = 'seed_v2'")->fetchColumn() === false) {
         seed_v2($pdo);
     }
+    if ($pdo->query("SELECT value FROM settings WHERE key = 'seed_v3'")->fetchColumn() === false) {
+        seed_v3($pdo);
+    }
     return $pdo;
 }
 

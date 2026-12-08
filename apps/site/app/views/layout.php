@@ -7,12 +7,72 @@ function logo_text(): string
     return '<span class="logo-word">' . e($name) . '<i>.</i></span>';
 }
 
-function page_head(string $title, string $description = '', string $canonical = '/', string $bodyClass = ''): void
+function site_url(): string
 {
-    $site = setting('site_title', 'Cemiloğlu Ajans');
-    $full = $title === $site ? $site : $title . ' · ' . $site;
+    global $config;
+    $u = $config['site_url'] ?? '';
+    if ($u === '') {
+        $u = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'cemilogluajans.com');
+    }
+    return rtrim($u, '/');
+}
+
+/** @param array<string,mixed>|null $extraLd additional JSON-LD node */
+function page_head(string $title, string $description = '', string $canonical = '/', string $bodyClass = '', ?array $extraLd = null): void
+{
+    $site = setting('site_title', 'Cemiloğlu Reklam Ajansı');
+    $full = $canonical === '/' ? setting('seo_title', $site) : $title . ' | ' . $site;
     $desc = $description !== '' ? $description : setting('meta_description');
-    $host = (!empty($_SERVER['HTTPS']) ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'cemilogluajans.com');
+    $base = site_url();
+    $url = $base . $canonical;
+    $ig = setting('instagram');
+    $addr = setting('address');
+    $street = trim(explode(',', $addr)[0] ?? '');
+    $business = [
+        '@type' => ['LocalBusiness', 'ProfessionalService'],
+        '@id' => $base . '/#isletme',
+        'name' => setting('company_name', $site),
+        'alternateName' => $site,
+        'description' => setting('meta_description'),
+        'url' => $base . '/',
+        'image' => $base . '/assets/img/og.png',
+        'logo' => $base . '/assets/img/og.png',
+        'telephone' => setting('phone'),
+        'priceRange' => '₺₺',
+        'address' => [
+            '@type' => 'PostalAddress',
+            'streetAddress' => $street,
+            'addressLocality' => 'Akdeniz',
+            'addressRegion' => 'Mersin',
+            'addressCountry' => 'TR',
+        ],
+        'areaServed' => [
+            ['@type' => 'City', 'name' => 'Mersin'],
+            ['@type' => 'AdministrativeArea', 'name' => 'Akdeniz'],
+            ['@type' => 'AdministrativeArea', 'name' => 'Yenişehir'],
+            ['@type' => 'AdministrativeArea', 'name' => 'Mezitli'],
+            ['@type' => 'AdministrativeArea', 'name' => 'Toroslar'],
+            ['@type' => 'AdministrativeArea', 'name' => 'Tarsus'],
+        ],
+        'knowsAbout' => ['Web tasarım', 'Reklam ajansı', 'Google Ads', 'Sosyal medya yönetimi', 'Kurumsal kimlik', 'SEO', 'Yapay zekâ çözümleri'],
+        'hasOfferCatalog' => [
+            '@type' => 'OfferCatalog',
+            'name' => 'Hizmetler',
+            'itemListElement' => array_map(fn ($s) => ['@type' => 'Offer', 'itemOffered' => ['@type' => 'Service', 'name' => $s['title'], 'description' => $s['description'], 'areaServed' => 'Mersin']], rows('services')),
+        ],
+        'sameAs' => $ig !== '' ? ['https://www.instagram.com/' . $ig] : [],
+    ];
+    if (setting('working_hours') !== '') {
+        $business['openingHoursSpecification'] = [['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], 'opens' => '09:00', 'closes' => '19:00']];
+    }
+    $graph = [
+        $business,
+        ['@type' => 'WebSite', '@id' => $base . '/#site', 'url' => $base . '/', 'name' => $site, 'inLanguage' => 'tr-TR', 'publisher' => ['@id' => $base . '/#isletme']],
+        ['@type' => 'WebPage', '@id' => $url . '#sayfa', 'url' => $url, 'name' => $full, 'description' => $desc, 'isPartOf' => ['@id' => $base . '/#site'], 'about' => ['@id' => $base . '/#isletme'], 'inLanguage' => 'tr-TR'],
+    ];
+    if ($extraLd) {
+        $graph[] = $extraLd;
+    }
     ?>
 <!DOCTYPE html>
 <html lang="tr">
@@ -21,27 +81,28 @@ function page_head(string $title, string $description = '', string $canonical = 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($full) ?></title>
 <meta name="description" content="<?= e($desc) ?>">
-<link rel="canonical" href="<?= e($host . $canonical) ?>">
-<meta property="og:type" content="website">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="<?= e($url) ?>">
+<meta name="geo.region" content="TR-33">
+<meta name="geo.placename" content="Mersin">
+<meta property="og:type" content="<?= $extraLd ? 'article' : 'website' ?>">
+<meta property="og:site_name" content="<?= e($site) ?>">
 <meta property="og:title" content="<?= e($full) ?>">
 <meta property="og:description" content="<?= e($desc) ?>">
-<meta property="og:url" content="<?= e($host . $canonical) ?>">
+<meta property="og:url" content="<?= e($url) ?>">
+<meta property="og:image" content="<?= e($base) ?>/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:locale" content="tr_TR">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;800;900&family=DM+Serif+Display:ital@1&display=swap">
-<link rel="stylesheet" href="/assets/css/theme.css?v=2">
-<script type="application/ld+json"><?= json_encode([
-    '@context' => 'https://schema.org',
-    '@type' => 'ProfessionalService',
-    'name' => setting('company_name', $site),
-    'url' => $host . '/',
-    'telephone' => setting('phone'),
-    'address' => ['@type' => 'PostalAddress', 'addressLocality' => setting('address', 'İstanbul'), 'addressCountry' => 'TR'],
-    'sameAs' => setting('instagram') !== '' ? ['https://instagram.com/' . setting('instagram')] : [],
-], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<link rel="stylesheet" href="/assets/css/theme.css?v=3">
+<script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
 <body class="<?= e($bodyClass) ?>">
 <a class="skip" href="#icerik">İçeriğe geç</a>

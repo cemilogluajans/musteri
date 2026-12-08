@@ -14,7 +14,15 @@ foreach ($posts as $p) {
 if ($id && !$post) {
     http_response_code(404);
 }
-page_head($post ? $post['title'] : 'Blog', $post ? mb_substr(strip_tags($post['content']), 0, 155) : '', $post ? '/blog/' . $post['id'] : '/blog', 'inner');
+$ld = $post ? [
+    '@type' => 'BlogPosting',
+    'headline' => $post['title'],
+    'author' => ['@type' => 'Person', 'name' => $post['author'] ?: setting('site_title')],
+    'publisher' => ['@id' => site_url() . '/#isletme'],
+    'mainEntityOfPage' => site_url() . '/blog/' . $post['id'],
+    'inLanguage' => 'tr-TR',
+] + ($post['image'] ? ['image' => site_url() . '/uploads/' . $post['image']] : []) : null;
+page_head($post ? $post['title'] : 'Blog: Mersin Reklam ve Web Tasarım Yazıları', $post ? mb_substr(preg_replace('/\s+/', ' ', strip_tags($post['content'])), 0, 155) : 'Mersin\'de dijital reklam, web tasarım ve sosyal medya üzerine Cemiloğlu Reklam Ajansı yazıları.', $post ? '/blog/' . $post['id'] : '/blog', 'inner', $ld);
 $meta = fn ($p) => trim(implode(' | ', array_filter([$p['author'], $p['published']])));
 ?>
 <section class="sec dark page">
