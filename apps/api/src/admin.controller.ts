@@ -53,14 +53,79 @@ export class SectorsController {
   }
 }
 
-@Controller('districts')
-export class DistrictsController {
-  constructor(private prisma: PrismaService) {}
+@Controller('provinces')
+export class ProvincesController {
+  constructor(private prisma: PrismaService, private queues: QueueService, private audit: AuditService) {}
 
   @Get()
   @RequirePermission('businesses:read')
   list() {
-    return this.prisma.district.findMany({ orderBy: { name: 'asc' }, include: { _count: { select: { businesses: true } } } });
+    return this.prisma.province.findMany({
+      orderBy: [{ isActive: 'desc' }, { priority: 'asc' }, { plateCode: 'asc' }],
+      include: { _count: { select: { districts: true, businesses: true } } },
+    });
+  }
+
+  @Patch(':id')
+  @RequirePermission('sectors:write')
+  async update(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
+    const data = parse(z.object({ isActive: z.boolean().optional(), priority: z.number().int().min(0).max(1000).optional() }), body);
+    const p = await this.prisma.province.update({ where: { id }, data });
+    await this.audit.log(user.id, 'update', 'province', id, undefined, data);
+    // Açılan ve ilçeleri henüz gelmemiş il için ilçe senkronunu hemen kuyruğa al.
+    if (data.isActive && !p.districtsSyncedAt) await this.enqueueSync(id);
+    return p;
+  }
+
+  @Post('bulk')
+  @HttpCode(200)
+  @RequirePermission('sectors:write')
+  async bulk(@Body() body: unknown, @CurrentUser() user: SessionUser) {
+    const { isActive } = parse(z.object({ isActive: z.boolean() }), body);
+    const res = await this.prisma.province.updateMany({ data: { isActive } });
+    await this.audit.log(user.id, 'bulk_update', 'province', null, undefined, { isActive, count: res.count });
+    return { updated: res.count };
+  }
+
+  @Post(':id/sync-districts')
+  @HttpCode(202)
+  @RequirePermission('sectors:write')
+  async sync(@Param('id') id: string, @CurrentUser() user: SessionUser) {
+    await this.prisma.province.findUniqueOrThrow({ where: { id } }).catch(() => { throw new NotFoundException(); });
+    await this.enqueueSync(id);
+    await this.audit.log(user.id, 'sync_districts', 'province', id);
+    return { queued: true };
+  }
+
+  private enqueueSync(provinceId: string) {
+    return this.queues.orchestrator.add('sync-districts', { provinceId }, {
+      jobId: `sync-districts-${provinceId}-${Date.now()}`, attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: 100, removeOnFail: 500,
+    });
+  }
+}
+
+@Controller('districts')
+export class DistrictsController {
+  constructor(private prisma: PrismaService, private audit: AuditService) {}
+
+  @Get()
+  @RequirePermission('businesses:read')
+  list(@Query() query: unknown) {
+    const { provinceId } = parse(z.object({ provinceId: z.string().optional() }), query);
+    return this.prisma.district.findMany({
+      where: provinceId ? { provinceId } : {},
+      orderBy: [{ province: { priority: 'asc' } }, { name: 'asc' }],
+      include: { province: { select: { id: true, name: true, isActive: true } }, _count: { select: { businesses: true } } },
+    });
+  }
+
+  @Patch(':id')
+  @RequirePermission('sectors:write')
+  async update(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
+    const data = parse(z.object({ isActive: z.boolean() }), body);
+    const d = await this.prisma.district.update({ where: { id }, data });
+    await this.audit.log(user.id, 'update', 'district', id, undefined, data);
+    return d;
   }
 }
 
@@ -74,7 +139,7 @@ export class ResearchController {
     const { runDate } = parse(z.object({ runDate: z.string().optional() }), query);
     const where = runDate ? { runDate: new Date(runDate) } : {};
     const [items, summary] = await Promise.all([
-      this.prisma.researchJob.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500, include: { sector: { select: { name: true } }, district: { select: { name: true } } } }),
+      this.prisma.researchJob.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500, include: { sector: { select: { name: true } }, district: { select: { name: true, province: { select: { name: true } } } } } }),
       this.prisma.researchJob.groupBy({ by: ['status'], where, _count: true }),
     ]);
     return { items, summary };

@@ -11,6 +11,7 @@ import { AiRunner, createAiRunner } from './agents/ai-config';
 import { runAnalysis } from './agents/analysis-job';
 import { demoSettingsFromEnv, DemoSettings, generateDemo } from './agents/demo-job';
 import { Fetcher } from './agents/website-audit';
+import { DistrictFetcher, overpassDistrictFetcher, syncProvinceDistricts } from './providers/osm-districts';
 
 export interface WorkerDeps {
   prisma: PrismaClient;
@@ -19,9 +20,10 @@ export interface WorkerDeps {
   ai?: AiRunner;
   demoSettings?: DemoSettings;
   fetcher?: Fetcher;
+  districtFetcher?: DistrictFetcher;
 }
 
-export function startWorkers({ prisma, redis, providers, ai = async () => null, demoSettings = demoSettingsFromEnv(), fetcher }: WorkerDeps) {
+export function startWorkers({ prisma, redis, providers, ai = async () => null, demoSettings = demoSettingsFromEnv(), fetcher, districtFetcher = overpassDistrictFetcher(process.env.OVERPASS_URL || undefined) }: WorkerDeps) {
   const researchQueue = new Queue(QUEUES.research, { connection: redis });
   const analysisQueue = new Queue(QUEUES.analysis, { connection: redis });
   const demoQueue = new Queue(QUEUES.demo, { connection: redis });
@@ -45,8 +47,18 @@ export function startWorkers({ prisma, redis, providers, ai = async () => null, 
           await log('warn', 'Araştırılacak uygun sektör bulunamadı');
           return { skipped: 'no_sector' };
         }
+        // İlçeleri henüz senkronlanmamış aktif iller için önce ilçe listesini çek.
+        const unsynced = await prisma.province.findMany({ where: { isActive: true, districtsSyncedAt: null } });
+        for (const p of unsynced) {
+          try {
+            const r = await syncProvinceDistricts(prisma, p.id, districtFetcher);
+            await log('info', `${p.name}: ${r.added} ilçe eklendi`);
+          } catch (err) {
+            await log('warn', `${p.name}: ilçe senkronu başarısız`, { error: (err as Error).message });
+          }
+        }
         const providerKey = job.data.provider ?? (await activeResearchProvider(prisma));
-        const plan = await planResearch(prisma, sector.id, today, Number(process.env.SECTOR_MAX_ALIASES ?? 2), providerKey);
+        const plan = await planResearch(prisma, sector.id, today, Number(process.env.SECTOR_MAX_ALIASES ?? 2), providerKey, Number(process.env.RESEARCH_MAX_JOBS_PER_DAY ?? 0));
         const researchAuto = await prisma.automationSetting.findUnique({ where: { key: 'research' } });
         if (job.data.manual || researchAuto?.enabled) {
           await researchQueue.addBulk(
@@ -62,6 +74,11 @@ export function startWorkers({ prisma, redis, providers, ai = async () => null, 
         return plan;
       }
       if (job.name === 'pipeline-tick') return pipelineTick();
+      if (job.name === 'sync-districts') {
+        const r = await syncProvinceDistricts(prisma, job.data.provinceId as string, districtFetcher);
+        await log('info', 'İlçe senkronu tamamlandı', { provinceId: job.data.provinceId, ...r });
+        return r;
+      }
       throw new UnrecoverableError(`Bilinmeyen görev: ${job.name}`);
     },
     { connection: redis, concurrency: 1 },

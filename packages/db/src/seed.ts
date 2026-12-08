@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { scryptSync, randomBytes } from 'crypto';
-import { DISTRICTS, SECTORS, AUTOMATIONS, AGENTS } from './reference';
+import { PROVINCES, DEFAULT_ACTIVE_PROVINCES, SEED_DISTRICTS, SECTORS, AUTOMATIONS, AGENTS } from './reference';
 import { slugify } from './slugify';
 
 const prisma = new PrismaClient();
@@ -12,8 +12,27 @@ function hashPassword(pw: string): string {
 }
 
 export async function seed(client: PrismaClient = prisma): Promise<void> {
-  for (const name of DISTRICTS) {
-    await client.district.upsert({ where: { name }, update: {}, create: { name, slug: slugify(name) } });
+  const active = new Map(DEFAULT_ACTIVE_PROVINCES);
+  for (const [i, name] of PROVINCES.entries()) {
+    const priority = active.get(name);
+    await client.province.upsert({
+      where: { plateCode: i + 1 },
+      update: {},
+      create: { name, slug: slugify(name), plateCode: i + 1, isActive: priority !== undefined, priority: priority ?? 100 },
+    });
+  }
+  let districtCount = 0;
+  for (const [provinceName, districts] of Object.entries(SEED_DISTRICTS)) {
+    const province = await client.province.findUniqueOrThrow({ where: { name: provinceName } });
+    for (const name of districts) {
+      await client.district.upsert({
+        where: { provinceId_name: { provinceId: province.id, name } },
+        update: {},
+        create: { name, slug: slugify(name), provinceId: province.id, city: provinceName },
+      });
+      districtCount++;
+    }
+    await client.province.update({ where: { id: province.id }, data: { districtsSyncedAt: province.districtsSyncedAt ?? new Date() } });
   }
   for (const [name, aliases] of SECTORS) {
     const sector = await client.sector.upsert({ where: { name }, update: {}, create: { name, slug: slugify(name) } });
@@ -57,7 +76,7 @@ export async function seed(client: PrismaClient = prisma): Promise<void> {
       create: { email, name: 'Yönetici', passwordHash: hashPassword(password), roleId: admin.id },
     });
   }
-  console.log(`Seed tamam: ${DISTRICTS.length} ilçe, ${SECTORS.length} sektör`);
+  console.log(`Seed tamam: ${PROVINCES.length} il, ${districtCount} ilçe, ${SECTORS.length} sektör`);
 }
 
 if (require.main === module) {

@@ -10,6 +10,7 @@ import { PrismaService } from './prisma.service';
 const listSchema = z.object({
   q: z.string().optional(),
   sectorId: z.string().optional(),
+  provinceId: z.string().optional(),
   districtId: z.string().optional(),
   status: z.nativeEnum(CustomerStatus).optional(),
   website: z.enum(['has', 'none']).optional(),
@@ -24,6 +25,7 @@ export function buildWhere(f: z.infer<typeof listSchema>): Prisma.BusinessWhereI
   const where: Prisma.BusinessWhereInput = {};
   if (f.q) where.OR = [{ name: { contains: f.q, mode: 'insensitive' } }, { normalizedPhone: { contains: f.q.replace(/\D/g, '') || f.q } }];
   if (f.sectorId) where.sectorId = f.sectorId;
+  if (f.provinceId) where.provinceId = f.provinceId;
   if (f.districtId) where.districtId = f.districtId;
   if (f.status) where.status = f.status;
   if (f.website === 'has') where.websiteUrl = { not: null };
@@ -54,6 +56,7 @@ export class BusinessesController {
         include: {
           sector: { select: { name: true } },
           district: { select: { name: true } },
+          province: { select: { name: true } },
           contacts: { where: { channel: 'EMAIL' }, take: 1 },
           demos: { where: { isActive: true }, take: 1, select: { previewUrl: true, status: true } },
         },
@@ -70,12 +73,12 @@ export class BusinessesController {
       where: buildWhere(f),
       orderBy: { createdAt: 'asc' },
       take: 50_000,
-      include: { sector: true, district: true, contacts: true, demos: { where: { isActive: true }, take: 1 } },
+      include: { sector: true, district: true, province: true, contacts: true, demos: { where: { isActive: true }, take: 1 } },
     });
     // Google Places verisinden gelen alanlar (puan, yorum, harita bağlantısı) sağlayıcı şartları nedeniyle dışa aktarılmaz.
-    const header = ['İşletme adı', 'Sektör', 'İlçe', 'Telefon', 'E-posta', 'İnternet sitesi', 'Dijital durum', 'Demo bağlantısı', 'Müşteri durumu', 'Son işlem'];
+    const header = ['İşletme adı', 'Sektör', 'İl', 'İlçe', 'Telefon', 'E-posta', 'İnternet sitesi', 'Dijital durum', 'Demo bağlantısı', 'Müşteri durumu', 'Son işlem'];
     const data = rows.map((b) => [
-      b.name, b.sector.name, b.district?.name ?? '', b.normalizedPhone ?? '',
+      b.name, b.sector.name, b.province?.name ?? '', b.district?.name ?? '', b.normalizedPhone ?? '',
       b.contacts.find((c) => c.channel === 'EMAIL')?.value ?? '', b.websiteUrl ?? '',
       b.analysisClasses.map((a) => ANALYSIS_LABELS[a]).join(', '), b.demos[0]?.previewUrl ?? '',
       STATUS_LABELS[b.status], b.updatedAt.toISOString(),

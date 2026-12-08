@@ -17,6 +17,8 @@ export interface PlaceRecord {
 
 export interface SearchContext {
   sectorSlug: string;
+  province: string;
+  provinceIso?: string; // ISO 3166-2 kodu, örn. TR-34 (plaka koduyla aynı)
   district: string;
   nameTerms: string[];
 }

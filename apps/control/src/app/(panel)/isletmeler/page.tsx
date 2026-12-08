@@ -6,7 +6,7 @@ import { api, ANALYSIS_LABELS, BASE, fmtDate, STATUS_LABELS } from '@/lib/api';
 interface Row {
   id: string; name: string; normalizedPhone: string | null; websiteUrl: string | null; status: string;
   analysisClasses: string[]; updatedAt: string;
-  sector: { name: string }; district: { name: string } | null;
+  sector: { name: string }; district: { name: string } | null; province: { name: string } | null;
   contacts: { value: string }[]; demos: { previewUrl: string | null }[];
 }
 interface Opt { id: string; name: string }
@@ -17,6 +17,7 @@ export default function BusinessesPage() {
   const [data, setData] = useState<{ total: number; items: Row[]; pageSize: number } | null>(null);
   const [sectors, setSectors] = useState<Opt[]>([]);
   const [districts, setDistricts] = useState<Opt[]>([]);
+  const [provinces, setProvinces] = useState<Opt[]>([]);
 
   const qs = useCallback((extra: Record<string, string> = {}) => {
     const p = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...extra });
@@ -25,8 +26,12 @@ export default function BusinessesPage() {
 
   useEffect(() => {
     api<Opt[]>('/sectors').then(setSectors);
-    api<Opt[]>('/districts').then(setDistricts);
+    api<Opt[]>('/provinces').then((ps) => setProvinces(ps.filter((p) => (p as Opt & { _count: { businesses: number } })._count.businesses > 0 || (p as Opt & { isActive: boolean }).isActive)));
   }, []);
+
+  useEffect(() => {
+    api<Opt[]>(`/districts${filters.provinceId ? `?provinceId=${encodeURIComponent(filters.provinceId)}` : ''}`).then(setDistricts);
+  }, [filters.provinceId]);
 
   useEffect(() => {
     api<{ total: number; items: Row[]; pageSize: number }>(`/businesses?${qs({ page: String(page) })}`).then(setData);
@@ -47,7 +52,8 @@ export default function BusinessesPage() {
       <div className="card grid grid-cols-1 gap-2 md:grid-cols-6">
         <input className="input md:col-span-2" placeholder="Ad veya telefon ara" onChange={set('q')} />
         <select className="input" onChange={set('sectorId')}><option value="">Tüm sektörler</option>{sectors.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        <select className="input" onChange={set('districtId')}><option value="">Tüm ilçeler</option>{districts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <select className="input" onChange={(e) => { setPage(1); setFilters({ ...filters, provinceId: e.target.value, districtId: '' }); }}><option value="">Tüm iller</option>{provinces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select className="input" value={filters.districtId ?? ''} onChange={set('districtId')}><option value="">Tüm ilçeler</option>{districts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <select className="input" onChange={set('website')}><option value="">İnternet sitesi: tümü</option><option value="has">Sitesi olanlar</option><option value="none">Sitesi olmayanlar</option></select>
         <select className="input" onChange={set('status')}><option value="">Tüm durumlar</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select className="input" onChange={set('analysis')}><option value="">Dijital durum: tümü</option>{Object.entries(ANALYSIS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -56,13 +62,13 @@ export default function BusinessesPage() {
       </div>
       <div className="card overflow-x-auto p-0">
         <table className="table">
-          <thead><tr><th>İşletme adı</th><th>Sektör</th><th>İlçe</th><th>Telefon</th><th>E-posta</th><th>İnternet sitesi</th><th>Dijital durum</th><th>Demo</th><th>Müşteri durumu</th><th>Son işlem</th></tr></thead>
+          <thead><tr><th>İşletme adı</th><th>Sektör</th><th>İl / İlçe</th><th>Telefon</th><th>E-posta</th><th>İnternet sitesi</th><th>Dijital durum</th><th>Demo</th><th>Müşteri durumu</th><th>Son işlem</th></tr></thead>
           <tbody>
             {data?.items.map((b) => (
               <tr key={b.id}>
                 <td><Link className="font-medium text-blue-600 hover:underline" href={`/isletmeler/${b.id}`}>{b.name}</Link></td>
                 <td>{b.sector.name}</td>
-                <td>{b.district?.name ?? '—'}</td>
+                <td>{[b.province?.name, b.district?.name].filter(Boolean).join(' / ') || '—'}</td>
                 <td>{b.normalizedPhone ?? '—'}</td>
                 <td>{b.contacts[0]?.value ?? '—'}</td>
                 <td>{b.websiteUrl ? <a className="text-blue-600 hover:underline" href={b.websiteUrl} target="_blank" rel="noopener noreferrer">Aç</a> : 'Bulunamadı'}</td>

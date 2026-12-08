@@ -57,24 +57,33 @@ function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\"]/g, '\\$&');
 }
 
-export function buildOverpassQuery(sectorSlug: string, district: string, nameTerms: string[]): string {
+export function provinceIso(plateCode: number): string {
+  return `TR-${String(plateCode).padStart(2, '0')}`;
+}
+
+/** İl alanı seçicisi: ISO kodu varsa onu kullanır (ad farklılıklarına karşı daha sağlam). */
+export function provinceAreaSelector(province: string, iso?: string): string {
+  return iso ? `area["ISO3166-2"="${escapeRegex(iso)}"]` : `area["name"="${escapeRegex(province)}"]["admin_level"="4"]`;
+}
+
+export function buildOverpassQuery(sectorSlug: string, province: string, district: string, nameTerms: string[], iso?: string): string {
   const tags = OSM_TAGS[sectorSlug];
   const filters = tags?.length
     ? tags.map((t) => { const [k, v] = t.split('='); return `nwr["${k}"="${v}"](area.d);`; })
     : nameTerms.map((n) => `nwr["name"~"${escapeRegex(n)}",i](area.d);`);
   return `[out:json][timeout:90];
-area["name"="İstanbul"]["admin_level"="4"]->.ist;
-area["name"="${escapeRegex(district)}"]["admin_level"="6"](area.ist)->.d;
+${provinceAreaSelector(province, iso)}->.il;
+area["name"="${escapeRegex(district)}"]["admin_level"="6"](area.il)->.d;
 (${filters.join('')});
 out center tags;`;
 }
 
-export function mapOsmElement(e: OsmElement, rank: number, district: string): PlaceRecord | null {
+export function mapOsmElement(e: OsmElement, rank: number, district: string, province = 'İstanbul'): PlaceRecord | null {
   const t = e.tags ?? {};
   const name = t.name ?? t['name:tr'];
   if (!name) return null;
   const street = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' No:');
-  const address = [street, t['addr:neighbourhood'] ?? t['addr:suburb'], t['addr:district'] ?? district, 'İstanbul'].filter(Boolean).join(', ');
+  const address = [street, t['addr:neighbourhood'] ?? t['addr:suburb'], t['addr:district'] ?? district, province].filter(Boolean).join(', ');
   return {
     provider: 'OSM',
     externalId: `${e.type}/${e.id}`,
@@ -100,7 +109,7 @@ export class OsmOverpassProvider implements BusinessDataProvider {
 
   async search(_query: string, ctx?: SearchContext): Promise<SearchResult> {
     if (!ctx) throw new Error('OSM araması sektör ve ilçe bilgisi gerektirir');
-    const body = new URLSearchParams({ data: buildOverpassQuery(ctx.sectorSlug, ctx.district, ctx.nameTerms) });
+    const body = new URLSearchParams({ data: buildOverpassQuery(ctx.sectorSlug, ctx.province, ctx.district, ctx.nameTerms, ctx.provinceIso) });
     const res = await this.fetchImpl(this.endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'musteri-kazanim/1.0 (business research)' },
@@ -110,7 +119,7 @@ export class OsmOverpassProvider implements BusinessDataProvider {
     if (!res.ok) throw new Error(`Overpass ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const data = (await res.json()) as { elements?: OsmElement[] };
     const records = (data.elements ?? [])
-      .map((e, i) => mapOsmElement(e, i + 1, ctx.district))
+      .map((e, i) => mapOsmElement(e, i + 1, ctx.district, ctx.province))
       .filter((r): r is PlaceRecord => !!r);
     return { records, requests: 1 };
   }

@@ -46,7 +46,7 @@ let workers: ReturnType<typeof startWorkers>;
 
 beforeAll(async () => {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE research_results, research_jobs, business_contacts, business_sources, businesses, sector_aliases, sectors, districts, job_queue_logs, system_logs RESTART IDENTITY CASCADE',
+    'TRUNCATE research_results, research_jobs, business_contacts, business_sources, businesses, sector_aliases, sectors, districts, provinces, job_queue_logs, system_logs RESTART IDENTITY CASCADE',
   );
   await redis.flushdb();
   await seed(prisma);
@@ -71,9 +71,12 @@ describe('Kabul testleri (1. aşama)', () => {
   it('2-3. Araştırma görevleri her ilçe için ayrı oluşturuluyor ve tekrar çalıştırmada çoğalmıyor', async () => {
     const sector = await prisma.sector.findUniqueOrThrow({ where: { name: 'Petshoplar' } });
     const first = await planResearch(prisma, sector.id, istanbulToday(), 2);
-    expect(first.created).toBe(39 * 2);
+    // Varsayılan aktif iller: İstanbul (39 ilçe, öncelik 1) ve Mersin (13 ilçe, öncelik 2).
+    expect(first.created).toBe(52 * 2);
     const districtCount = await prisma.researchJob.groupBy({ by: ['districtId'], where: { sectorId: sector.id } });
-    expect(districtCount).toHaveLength(39);
+    expect(districtCount).toHaveLength(52);
+    const mersinJob = await prisma.researchJob.findFirstOrThrow({ where: { sectorId: sector.id, district: { name: 'Tarsus' } } });
+    expect(mersinJob.query).toContain('Tarsus Mersin');
     const second = await planResearch(prisma, sector.id, istanbulToday(), 2);
     expect(second.created).toBe(0);
   });
@@ -91,7 +94,7 @@ describe('Kabul testleri (1. aşama)', () => {
       if (pending === 0) break;
       await new Promise((r) => setTimeout(r, 300));
     }
-    expect(await prisma.researchJob.count({ where: { sectorId: sector.id, status: 'COMPLETED' } })).toBe(78);
+    expect(await prisma.researchJob.count({ where: { sectorId: sector.id, status: 'COMPLETED' } })).toBe(104);
     expect(queries.some((q) => q.includes('Adalar'))).toBe(true);
 
     const businesses = await prisma.business.findMany({ where: { sectorId: sector.id }, include: { sources: true, district: true } });

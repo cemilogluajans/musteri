@@ -181,16 +181,36 @@ model SectorAlias {
   @@map("sector_aliases")
 }
 
+model Province {
+  id                String     @id @default(cuid())
+  name              String     @unique
+  slug              String     @unique
+  plateCode         Int        @unique
+  isActive          Boolean    @default(false) // araştırmaya dahil mi
+  priority          Int        @default(100)   // küçük sayı önce taranır
+  districtsSyncedAt DateTime?
+  districts         District[]
+  businesses        Business[]
+
+  @@index([isActive, priority])
+  @@map("provinces")
+}
+
 model District {
   id           String        @id @default(cuid())
-  name         String        @unique
-  slug         String        @unique
+  provinceId   String
+  province     Province      @relation(fields: [provinceId], references: [id], onDelete: Cascade)
+  name         String
+  slug         String
   city         String        @default("İstanbul")
   centerLat    Float?
   centerLng    Float?
+  isActive     Boolean       @default(true)
   businesses   Business[]
   researchJobs ResearchJob[]
 
+  @@unique([provinceId, name])
+  @@unique([provinceId, slug])
   @@map("districts")
 }
 
@@ -249,6 +269,8 @@ model Business {
   sector           Sector           @relation(fields: [sectorId], references: [id])
   subSector        String?
   city             String           @default("İstanbul")
+  provinceId       String?
+  province         Province?        @relation(fields: [provinceId], references: [id])
   districtId       String?
   district         District?        @relation(fields: [districtId], references: [id])
   neighborhood     String?
@@ -280,6 +302,7 @@ model Business {
   leads            Lead[]
 
   @@index([sectorId, districtId])
+  @@index([provinceId])
   @@index([status])
   @@index([normalizedPhone])
   @@index([websiteDomain])

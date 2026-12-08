@@ -9,7 +9,7 @@ import { classify } from './agents/classify';
 import { runAnalysis } from './agents/analysis-job';
 import { generateDemo, DemoSettings } from './agents/demo-job';
 import { browserChecks } from './agents/quality-control';
-import { buildOverpassQuery, mapOsmElement, OsmOverpassProvider } from './providers/osm-overpass';
+import { buildOverpassQuery, mapOsmElement, OsmOverpassProvider, provinceIso } from './providers/osm-overpass';
 import { isPrivateAddress } from './agents/safe-fetch';
 
 const DB = process.env.TEST_DATABASE_URL ?? 'postgresql://mk:mk@localhost:5432/mk_test';
@@ -68,17 +68,20 @@ describe('Site analizi birimleri', () => {
 
 describe('OpenStreetMap sağlayıcısı', () => {
   it('sektör etiketine göre ilçe sorgusu üretir', () => {
-    const q = buildOverpassQuery('petshoplar', 'Kadıköy', []);
+    const q = buildOverpassQuery('petshoplar', 'İstanbul', 'Kadıköy', [], 'TR-34');
     expect(q).toContain('nwr["shop"="pet"](area.d)');
-    expect(q).toContain('area["name"="Kadıköy"]["admin_level"="6"]');
-    expect(buildOverpassQuery('bilinmeyen', 'Şişli', ['oto ekspertiz'])).toContain('nwr["name"~"oto ekspertiz",i]');
+    expect(q).toContain('area["ISO3166-2"="TR-34"]->.il');
+    expect(q).toContain('area["name"="Kadıköy"]["admin_level"="6"](area.il)');
+    expect(buildOverpassQuery('bilinmeyen', 'Mersin', 'Tarsus', ['oto ekspertiz'])).toContain('area["name"="Mersin"]["admin_level"="4"]');
+    expect(buildOverpassQuery('bilinmeyen', 'İstanbul', 'Şişli', ['oto ekspertiz'])).toContain('nwr["name"~"oto ekspertiz",i]');
+    expect(provinceIso(1)).toBe('TR-01');
   });
   it('OSM yanıtını işletme kaydına çevirir, adsız kayıtları atlar', async () => {
     const fake = (async () => new Response(JSON.stringify({ elements: [
       { type: 'node', id: 1, tags: { name: 'Pati Dünyası', shop: 'pet', phone: '+90 532 111 22 33', 'contact:email': 'info@pati.example', 'addr:street': 'Moda Caddesi', 'addr:housenumber': '5', opening_hours: 'Mo-Sa 09:00-20:00' } },
       { type: 'way', id: 2, tags: { shop: 'pet' } },
     ] }))) as unknown as typeof fetch;
-    const r = await new OsmOverpassProvider('https://overpass.test/api', fake).search('x', { sectorSlug: 'petshoplar', district: 'Kadıköy', nameTerms: [] });
+    const r = await new OsmOverpassProvider('https://overpass.test/api', fake).search('x', { sectorSlug: 'petshoplar', province: 'İstanbul', district: 'Kadıköy', nameTerms: [] });
     expect(r.records).toHaveLength(1);
     expect(r.records[0]).toMatchObject({ provider: 'OSM', externalId: 'node/1', phone: '+90 532 111 22 33', email: 'info@pati.example', openingHours: 'Mo-Sa 09:00-20:00' });
     expect(mapOsmElement({ type: 'node', id: 3 }, 1, 'Kadıköy')).toBeNull();
@@ -88,7 +91,7 @@ describe('OpenStreetMap sağlayıcısı', () => {
 describe('Kabul testleri (2. aşama)', () => {
   async function makeBusiness(name: string, website: string | null) {
     const sector = await prisma.sector.findUniqueOrThrow({ where: { name: 'Petshoplar' } });
-    const district = await prisma.district.findUniqueOrThrow({ where: { name: 'Kadıköy' } });
+    const district = await prisma.district.findFirstOrThrow({ where: { name: 'Kadıköy', province: { name: 'İstanbul' } } });
     return prisma.business.create({ data: { name, normalizedName: name.toLowerCase(), sectorId: sector.id, districtId: district.id, websiteUrl: website, normalizedPhone: '+905321112233', address: 'Moda Cad. No 5, Kadıköy' } });
   }
 

@@ -7,6 +7,7 @@ const GOOGLE_CACHE_DAYS = 30;
 
 export interface IngestContext {
   sectorId: string;
+  provinceId?: string;
   fallbackDistrictId: string;
   districtsByName: Map<string, string>;
 }
@@ -99,6 +100,7 @@ export async function ingestRecord(prisma: PrismaClient, rec: PlaceRecord, ctx: 
           address: current.address ?? rec.address,
           neighborhood: current.neighborhood ?? rec.neighborhood,
           districtId: current.districtId ?? districtId,
+          provinceId: current.provinceId ?? ctx.provinceId,
           openingHours: current.openingHours ?? (rec.openingHours ? [rec.openingHours] : undefined),
           lastCheckedAt: new Date(),
         },
@@ -110,6 +112,7 @@ export async function ingestRecord(prisma: PrismaClient, rec: PlaceRecord, ctx: 
           normalizedName: name,
           sectorId: ctx.sectorId,
           districtId,
+          provinceId: ctx.provinceId,
           neighborhood: rec.neighborhood,
           address: rec.address,
           normalizedPhone: phone,

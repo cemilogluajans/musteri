@@ -3,7 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import {
   AutomationController, DistrictsController, HealthController, IntegrationsController,
-  OverviewController, ResearchController, SectorsController,
+  OverviewController, ProvincesController, ResearchController, SectorsController,
 } from './admin.controller';
 import { AuthController } from './auth.controller';
 import { BusinessesController } from './businesses.controller';
@@ -15,7 +15,7 @@ import { QueueModule } from './queue.service';
 @Module({
   imports: [PrismaModule, QueueModule, CommonModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
   controllers: [
-    HealthController, AuthController, BusinessActionsController, BusinessesController, DemosController, SectorsController, DistrictsController,
+    HealthController, AuthController, BusinessActionsController, BusinessesController, DemosController, SectorsController, ProvincesController, DistrictsController,
     ResearchController, AutomationController, IntegrationsController, OverviewController,
   ],
   providers: [

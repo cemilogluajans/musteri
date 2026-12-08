@@ -1,5 +1,34 @@
-// Sabit referans verileri: İstanbul'un 39 ilçesi, başlangıç sektörleri, otomasyonlar, ajanlar.
+// Sabit referans verileri: Türkiye'nin 81 ili (plaka kodu ile), İstanbul'un 39 ilçesi, başlangıç sektörleri, otomasyonlar, ajanlar.
 
+
+// Kurulumda hazır gelen ilçe listeleri. Diğer illerin ilçeleri OpenStreetMap'ten senkronlanır.
+export const MERSIN_DISTRICTS: string[] = [
+  'Akdeniz', 'Anamur', 'Aydıncık', 'Bozyazı', 'Çamlıyayla', 'Erdemli', 'Gülnar',
+  'Mezitli', 'Mut', 'Silifke', 'Tarsus', 'Toroslar', 'Yenişehir',
+];
+
+// Plaka sırasına göre 81 il: indeks + 1 = plaka kodu.
+export const PROVINCES: string[] = [
+  'Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Amasya', 'Ankara',
+  'Antalya', 'Artvin', 'Aydın', 'Balıkesir', 'Bilecik', 'Bingöl',
+  'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale', 'Çankırı',
+  'Çorum', 'Denizli', 'Diyarbakır', 'Edirne', 'Elazığ', 'Erzincan',
+  'Erzurum', 'Eskişehir', 'Gaziantep', 'Giresun', 'Gümüşhane', 'Hakkari',
+  'Hatay', 'Isparta', 'Mersin', 'İstanbul', 'İzmir', 'Kars',
+  'Kastamonu', 'Kayseri', 'Kırklareli', 'Kırşehir', 'Kocaeli', 'Konya',
+  'Kütahya', 'Malatya', 'Manisa', 'Kahramanmaraş', 'Mardin', 'Muğla',
+  'Muş', 'Nevşehir', 'Niğde', 'Ordu', 'Rize', 'Sakarya',
+  'Samsun', 'Siirt', 'Sinop', 'Sivas', 'Tekirdağ', 'Tokat',
+  'Trabzon', 'Tunceli', 'Şanlıurfa', 'Uşak', 'Van', 'Yozgat',
+  'Zonguldak', 'Aksaray', 'Bayburt', 'Karaman', 'Kırıkkale', 'Batman',
+  'Şırnak', 'Bartın', 'Ardahan', 'Iğdır', 'Yalova', 'Karabük',
+  'Kilis', 'Osmaniye', 'Düzce',
+];
+
+// Kurulumda varsayılan olarak açık iller ve öncelikleri (diğerleri panelden açılır).
+export const DEFAULT_ACTIVE_PROVINCES: [string, number][] = [['İstanbul', 1], ['Mersin', 2]];
+
+// İstanbul ilçeleri.
 export const DISTRICTS: string[] = [
   'Adalar', 'Arnavutköy', 'Ataşehir', 'Avcılar', 'Bağcılar', 'Bahçelievler', 'Bakırköy',
   'Başakşehir', 'Bayrampaşa', 'Beşiktaş', 'Beykoz', 'Beylikdüzü', 'Beyoğlu', 'Büyükçekmece',
@@ -85,3 +114,8 @@ export const AGENTS: [string, string, string[]][] = [
   ['reporter', 'Raporlama uzmanı', ['reports:write', 'stats:read']],
   ['system_auditor', 'Sistem denetçisi', ['logs:read', 'costs:read']],
 ];
+
+export const SEED_DISTRICTS: Record<string, string[]> = {
+  'İstanbul': DISTRICTS,
+  Mersin: MERSIN_DISTRICTS,
+};

@@ -1,6 +1,6 @@
 # Müşteri Kazanım Sistemi
 
-İstanbul'daki işletmeleri sektör sektör araştıran, dijital durumlarını analiz eden, demo site hazırlayan ve ilgilenen müşterileri ajansa yönlendiren otomasyon platformu.
+Türkiye'nin 81 ilindeki işletmeleri sektör sektör araştıran, dijital durumlarını analiz eden, demo site hazırlayan ve ilgilenen müşterileri ajansa yönlendiren otomasyon platformu.
 
 Plan ve mimari: proje dokümanı "Müşteri kazanım sistemi: mimari ve geliştirme planı".
 
@@ -32,7 +32,7 @@ infra/          Docker, Nginx, yedekleme
 ```sh
 cp .env.example .env          # değerleri doldurun; JWT_SECRET ve ENCRYPTION_KEY için: openssl rand -hex 32
 docker compose up -d --build
-docker compose exec api sh -c "pnpm --filter @mk/db seed"   # 39 ilçe, 43 sektör, fiyatlar, ilk yönetici
+docker compose exec api sh -c "pnpm --filter @mk/db seed"   # 81 il, İstanbul ve Mersin ilçeleri, 43 sektör, fiyatlar, ilk yönetici
 ```
 
 Demo siteler için `infra/nginx/demos.conf` ile ayrı bir alt alan adı (ör. `demo.ajans-domain.com`) açın ve `.env` içinde `DEMO_BASE_URL` olarak girin.
@@ -57,7 +57,7 @@ Demo metinleri işletme hakkında doğrulanmamış bilgi içermez; görseller te
 
 ## Maliyet notu
 
-Varsayılan ayarla bir sektör günü 39 ilçe × 2 arama terimi = 78 sorgu, her sorgu en fazla 3 sayfa yapar (en fazla 234 istek). Güncel Places API fiyatlarını Google Maps Platform fiyat sayfasından kontrol edin; `SECTOR_MAX_ALIASES` ve `PLACES_MAX_PAGES` ile azaltılabilir.
+Google ile her aktif ilçe × 2 arama terimi kadar sorgu yapılır (örneğin sadece İstanbul açıkken 39 × 2 = 78 sorgu), her sorgu en fazla 3 sayfa yapar (en fazla 234 istek). Güncel Places API fiyatlarını Google Maps Platform fiyat sayfasından kontrol edin; `SECTOR_MAX_ALIASES` ve `PLACES_MAX_PAGES` ile azaltılabilir.
 
 ## Veri kuralları
 
@@ -84,3 +84,10 @@ Testler varsayılan olarak `postgresql://mk:mk@localhost:5432/mk_test` ve yerel 
 ./infra/backup/backup.sh ./backups          # 14 günden eski yedekler silinir
 ./infra/backup/restore.sh backups/mk-...dump
 ```
+
+## İller ve ilçeler
+
+- 81 il plaka koduyla kurulur. Varsayılan olarak İstanbul (öncelik 1) ve Mersin (öncelik 2) açıktır; diğer iller panelde **İller** sayfasından açılır, öncelik numarasıyla sıralanır.
+- İstanbul ve Mersin ilçeleri hazır gelir. Başka bir il açıldığında ilçeleri OpenStreetMap idari sınırlarından (ISO 3166-2 kodu, ör. TR-01) otomatik çekilir; **İlçeleri güncelle** düğmesiyle tekrar çekilebilir.
+- Her ilçe ayrıca kapatılabilir. `RESEARCH_MAX_JOBS_PER_DAY` ile günlük görev sayısı sınırlanırsa öncelikli iller önce taranır.
+

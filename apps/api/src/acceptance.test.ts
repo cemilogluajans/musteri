@@ -117,4 +117,29 @@ describe('Panel uç noktaları', () => {
     expect(header).toContain('İşletme adı');
     expect(header).not.toMatch(/puan|yorum|harita/i);
   });
+
+  it('81 il listeleniyor, il açılınca ilçe senkronu kuyruğa giriyor, görüntüleyici il değiştiremez', async () => {
+    const { cookie } = await login('admin@test.local', 'Parola-123');
+    const list = await request(server).get('/api/provinces').set('Cookie', cookie);
+    expect(list.status).toBe(200);
+    expect(list.body).toHaveLength(81);
+    expect(list.body[0]).toMatchObject({ name: 'İstanbul', isActive: true });
+    const izmir = list.body.find((p: { name: string }) => p.name === 'İzmir');
+    const res = await request(server).patch(`/api/provinces/${izmir.id}`).set('Cookie', cookie).send({ isActive: true, priority: 3 });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ isActive: true, priority: 3 });
+    const { Queue } = await import('bullmq');
+    const IORedis = (await import('ioredis')).default;
+    const conn = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
+    const q = new Queue('orchestrator', { connection: conn });
+    const jobs = await q.getJobs(['waiting', 'delayed', 'active', 'paused']);
+    await q.obliterate({ force: true });
+    await q.close();
+    conn.disconnect();
+    expect(jobs.some((j: { name: string; data: { provinceId?: string } }) => j.name === 'sync-districts' && j.data.provinceId === izmir.id)).toBe(true);
+    await request(server).patch(`/api/provinces/${izmir.id}`).set('Cookie', cookie).send({ isActive: false, priority: 100 });
+    const viewer = await login('viewer@test.local', 'Parola-123');
+    expect((await request(server).patch(`/api/provinces/${izmir.id}`).set('Cookie', viewer.cookie).send({ isActive: true })).status).toBe(403);
+    expect((await request(server).get('/api/districts').set('Cookie', cookie)).body.length).toBeGreaterThanOrEqual(52);
+  });
 });
