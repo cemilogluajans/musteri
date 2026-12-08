@@ -8,6 +8,7 @@ import {
 import { AuthController } from './auth.controller';
 import { OutreachController, SettingsController } from './outreach.controller';
 import { WhatsappWebhookController } from './webhooks.controller';
+import { ConversationsController, LeadsController, PricingController, TelegramSetupController, TelegramWebhookController } from './conversations.controller';
 import { BusinessesController } from './businesses.controller';
 import { BusinessActionsController, DemosController } from './demos.controller';
 import { AuthGuard, CommonModule } from './common';
@@ -19,6 +20,7 @@ import { QueueModule } from './queue.service';
   controllers: [
     HealthController, AuthController, BusinessActionsController, BusinessesController, DemosController, SectorsController, ProvincesController, DistrictsController,
     ResearchController, AutomationController, IntegrationsController, OverviewController, OutreachController, SettingsController, WhatsappWebhookController,
+    ConversationsController, LeadsController, PricingController, TelegramSetupController, TelegramWebhookController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

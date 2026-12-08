@@ -36,6 +36,36 @@ function OutreachSettingsCard() {
   );
 }
 
+interface Price { key: string; label: string; amountTry: string | number; period: string; isGift: boolean }
+
+function PricingCard() {
+  const [items, setItems] = useState<Price[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { api<Price[]>('/pricing').then(setItems); }, []);
+  async function save(p: Price) {
+    try {
+      await api(`/pricing/${p.key}`, { method: 'PATCH', body: JSON.stringify({ label: p.label, amountTry: Number(p.amountTry), isGift: p.isGift }) });
+      setMsg(`${p.label} kaydedildi.`);
+    } catch (err) { setMsg((err as Error).message); }
+  }
+  const set = (i: number, patch: Partial<Price>) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <section className="card space-y-3 text-sm">
+      <h2 className="font-medium">Fiyatlar</h2>
+      <p className="text-slate-500">Yapay zekâ asistanı fiyat sorulduğunda sadece bu listeyi kullanır; indirim veya özel fiyat veremez.</p>
+      {items.map((p, i) => (
+        <div key={p.key} className="grid grid-cols-1 items-end gap-2 md:grid-cols-[1fr_140px_auto_auto]">
+          <label className="block">Hizmet<input className="input mt-1" value={p.label} onChange={(e) => set(i, { label: e.target.value })} /></label>
+          <label className="block">Tutar (TL{p.period === 'monthly' ? ' / ay' : ''})<input className="input mt-1" type="number" min={0} value={Number(p.amountTry)} onChange={(e) => set(i, { amountTry: e.target.value })} /></label>
+          <label className="inline-flex items-center gap-2 pb-2"><input type="checkbox" checked={p.isGift} onChange={(e) => set(i, { isGift: e.target.checked })} />Hediye</label>
+          <button className="btn-ghost" onClick={() => save(p)}>Kaydet</button>
+        </div>
+      ))}
+      {msg && <p className="text-slate-500">{msg}</p>}
+    </section>
+  );
+}
+
 export default function SettingsPage() {
   const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
   const [code, setCode] = useState('');
@@ -58,6 +88,7 @@ export default function SettingsPage() {
     <div className="max-w-xl space-y-4">
       <h1 className="text-xl font-semibold">Genel Ayarlar</h1>
       <OutreachSettingsCard />
+      <PricingCard />
       <section className="card space-y-3 text-sm">
         <h2 className="font-medium">İki faktörlü doğrulama</h2>
         {!setup ? (

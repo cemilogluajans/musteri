@@ -12,6 +12,8 @@ import { runAnalysis } from './agents/analysis-job';
 import { demoSettingsFromEnv, DemoSettings, generateDemo } from './agents/demo-job';
 import { Fetcher } from './agents/website-audit';
 import { prepareOutreach } from './agents/outreach';
+import { createWhatsappSender, runSalesReply, sendOptOutConfirmation, WhatsappSender } from './agents/sales-agent';
+import { createTelegramSender, handleNotification, NotifyDeps } from './agents/notify';
 import { DistrictFetcher, overpassDistrictFetcher, syncProvinceDistricts } from './providers/osm-districts';
 
 export interface WorkerDeps {
@@ -22,12 +24,18 @@ export interface WorkerDeps {
   demoSettings?: DemoSettings;
   fetcher?: Fetcher;
   districtFetcher?: DistrictFetcher;
+  whatsappSend?: WhatsappSender;
+  telegram?: NotifyDeps['telegram'];
 }
 
-export function startWorkers({ prisma, redis, providers, ai = async () => null, demoSettings = demoSettingsFromEnv(), fetcher, districtFetcher = overpassDistrictFetcher(process.env.OVERPASS_URL || undefined) }: WorkerDeps) {
+export function startWorkers({ prisma, redis, providers, ai = async () => null, demoSettings = demoSettingsFromEnv(), fetcher, districtFetcher = overpassDistrictFetcher(process.env.OVERPASS_URL || undefined),
+  whatsappSend = async () => { throw new Error('WhatsApp: yapılandırma bekleniyor'); },
+  telegram = { chatIds: async () => [], send: async () => { throw new Error('Telegram: yapılandırma bekleniyor'); } },
+}: WorkerDeps) {
   const researchQueue = new Queue(QUEUES.research, { connection: redis });
   const analysisQueue = new Queue(QUEUES.analysis, { connection: redis });
   const demoQueue = new Queue(QUEUES.demo, { connection: redis });
+  const notifyQueue = new Queue(QUEUES.notify, { connection: redis });
   const stopped = async () => (await redis.get(EMERGENCY_STOP_KEY)) === '1';
 
   const log = (level: string, message: string, context?: object) =>
@@ -159,7 +167,30 @@ export function startWorkers({ prisma, redis, providers, ai = async () => null, 
   );
   for (const w of [analysisWorker, demoWorker]) w.on('failed', (job, err) => void log('error', `${w.name} görevi başarısız: ${err.message}`, { jobId: job?.id }));
 
-  return { orchestrator, research, researchQueue, analysisWorker, demoWorker, analysisQueue, demoQueue, pipelineTick };
+  const notifyOpts = { attempts: 5, backoff: { type: 'exponential' as const, delay: 30_000 }, removeOnComplete: 1000, removeOnFail: 5000 };
+  const conversationWorker = new Worker(
+    QUEUES.conversation,
+    async (job) => {
+      if (await stopped()) throw new Error('Acil durdurma aktif');
+      if (job.name === 'sales-reply') {
+        return runSalesReply({
+          prisma, ai, send: whatsappSend,
+          notify: async (kind, data) => { await notifyQueue.add(kind, data, notifyOpts); },
+        }, job.data.conversationId, job.data.messageId);
+      }
+      if (job.name === 'opt-out-confirm') return sendOptOutConfirmation({ prisma, send: whatsappSend }, job.data.conversationId);
+      throw new UnrecoverableError(`Bilinmeyen görev: ${job.name}`);
+    },
+    { connection: redis, concurrency: 4 },
+  );
+  const notifyWorker = new Worker(
+    QUEUES.notify,
+    async (job) => handleNotification({ prisma, telegram }, job.name, job.data),
+    { connection: redis, concurrency: 2 },
+  );
+  for (const w of [conversationWorker, notifyWorker]) w.on('failed', (job, err) => void log('error', `${w.name} görevi başarısız: ${err.message}`, { jobId: job?.id }));
+
+  return { orchestrator, research, researchQueue, analysisWorker, demoWorker, conversationWorker, notifyWorker, analysisQueue, demoQueue, notifyQueue, pipelineTick };
 }
 
 /** automation_settings içindeki zamanlamayı BullMQ zamanlayıcısına yansıtır (Europe/Istanbul). */
@@ -171,6 +202,14 @@ export async function syncSchedules(prisma: PrismaClient, redis: IORedis) {
   } else {
     await q.removeJobScheduler('daily-run');
   }
+  const daily = await prisma.automationSetting.findUnique({ where: { key: 'telegram_daily' } });
+  const nq = new Queue(QUEUES.notify, { connection: redis });
+  if (daily?.enabled && daily.schedule) {
+    await nq.upsertJobScheduler('daily-report', { pattern: daily.schedule, tz: 'Europe/Istanbul' }, { name: 'daily_report', data: {} });
+  } else {
+    await nq.removeJobScheduler('daily-report');
+  }
+  await nq.close();
   // Analiz/demo besleyicisi her 10 dakikada bir çalışır; ayarlar kapalıysa iş yapmaz.
   await q.upsertJobScheduler('pipeline-tick', { every: 10 * 60_000 }, { name: 'pipeline-tick', data: {} });
   await q.close();
@@ -181,7 +220,10 @@ if (require.main === module) {
   const redis = new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: null });
   const key = process.env.ENCRYPTION_KEY;
   if (!key) throw new Error('ENCRYPTION_KEY ortam değişkeni tanımlı değil');
-  startWorkers({ prisma, redis, providers: createProviderFactory(prisma, key), ai: createAiRunner(prisma, key) });
+  startWorkers({
+    prisma, redis, providers: createProviderFactory(prisma, key), ai: createAiRunner(prisma, key),
+    whatsappSend: createWhatsappSender(prisma, key), telegram: createTelegramSender(prisma, key),
+  });
   const sync = () => syncSchedules(prisma, redis).catch((e) => console.error('Zamanlama senkronu hatası', e));
   void sync();
   setInterval(sync, 60_000);

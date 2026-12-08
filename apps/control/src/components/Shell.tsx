@@ -9,6 +9,8 @@ const MENU = [
   { href: '/', label: 'Genel Bakış' },
   { href: '/isletmeler', label: 'İşletmeler' },
   { href: '/gonderilecekler', label: 'Gönderilecekler' },
+  { href: '/konusmalar', label: 'Konuşmalar' },
+  { href: '/ilgilenenler', label: 'İlgilenen Müşteriler' },
   { href: '/sektorler', label: 'Sektörler' },
   { href: '/iller', label: 'İller' },
   { href: '/ilceler', label: 'İlçeler' },

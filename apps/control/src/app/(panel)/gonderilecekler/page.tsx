@@ -133,7 +133,7 @@ export default function OutreachPage() {
                 {(item.status === 'QUEUED' || item.status === 'OPENED' || item.status === 'SENT') && (
                   <button className="btn-danger" onClick={() => { if (confirm(`${b.name} kalıcı olarak engellensin mi? Bu numaraya bir daha yazılmaz.`)) run(() => api(`/outreach/${item.id}/opt-out`, { method: 'POST', body: '{}' }), 'Kalıcı olarak engellendi.'); }}>İletişim istemiyor</button>
                 )}
-                {item.sentAt && <span className="self-center text-xs text-slate-500">Gönderildi: {new Date(item.sentAt).toLocaleString('tr-TR')}</span>}
+                {item.sentAt && <span className="self-center text-xs text-slate-500">Gönderildi: {new Date(item.sentAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}</span>}
                 {item.skippedReason && <span className="self-center text-xs text-slate-500">Neden: {item.skippedReason === 'opted_out' ? 'İletişim istemiyor' : item.skippedReason}</span>}
               </div>
             </div>

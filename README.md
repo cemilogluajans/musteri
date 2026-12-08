@@ -91,3 +91,10 @@ Testler varsayılan olarak `postgresql://mk:mk@localhost:5432/mk_test` ve yerel 
 - İstanbul ve Mersin ilçeleri hazır gelir. Başka bir il açıldığında ilçeleri OpenStreetMap idari sınırlarından (ISO 3166-2 kodu, ör. TR-01) otomatik çekilir; **İlçeleri güncelle** düğmesiyle tekrar çekilebilir.
 - Her ilçe ayrıca kapatılabilir. `RESEARCH_MAX_JOBS_PER_DAY` ile günlük görev sayısı sınırlanırsa öncelikli iller önce taranır.
 
+## WhatsApp, satış asistanı ve Telegram (3. aşama)
+
+- **Gönderilecekler**: Demosu yayında, cep telefonu olan ve sitesi yetersiz işletmeler için mesaj hazırlanır ("Gönderim kuyruğu hazırlama" otomasyonu). Çalışan "WhatsApp'ta aç" der, mesaj WhatsApp Business uygulamasında hazır açılır, gönderimi kendisi yapar. Günlük sınır ve gönderim saatleri Genel Ayarlar'dan değişir. Her mesajda "RET" satırı vardır ve silinemez.
+- **WhatsApp Cloud API (coexistence)**: Webhook adresi `https://<alan-adı>/api/webhooks/whatsapp`. Meta uygulamasında `messages` ve `smb_message_echoes` alanlarına abone olun. API Entegrasyonları'na erişim anahtarı, phone number ID, app secret ve doğrulama anahtarını girin. İmzasız istekler reddedilir. Uygulamadan gönderilen ilk teklif otomatik "gönderildi" olur.
+- **Satış asistanı**: İşletme cevap yazınca 24 saatlik pencere içinde yanıt verir ("Otomatik yapay zekâ cevapları" açıkken). Fiyatları yalnızca Genel Ayarlar'daki listeden verir; IBAN, ödeme, indirim, garanti veya listede olmayan tutar içeren cevaplar gönderilmez ve konuşma ekibe devredilir. Yapay zekâ anahtarı yoksa kural tabanlı asistan çalışır. Ekip "Konuşmayı devral" dediğinde ya da uygulamadan yazdığında yapay zekâ susar.
+- **Telegram**: Bot anahtarı ve izinli sohbet kimliklerini girin, `PUBLIC_API_URL` ve `CONTROL_PUBLIC_URL` değişkenlerini tanımlayın, ardından `POST /api/telegram/register-webhook` ile butonları etkinleştirin. İlgilenen müşteri bildirimlerinde "Aradım / Sonra ara / Satış oldu / İlgilenmiyor" butonları vardır. Gün sonu raporu `telegram_daily` zamanlamasıyla gider.
+

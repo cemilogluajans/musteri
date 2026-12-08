@@ -301,3 +301,68 @@ describe('10-12. WhatsApp webhook', () => {
     expect(r.body).toMatchObject({ processed: 0, ignored: 1 });
   });
 });
+
+describe('Konuşmalar, lead ve fiyat uç noktaları', () => {
+  let cookie: string[];
+  let viewerCookie: string[];
+  beforeAll(async () => {
+    cookie = await session('admin@test.local');
+    viewerCookie = await session('viewer@test.local');
+  });
+
+  async function setup(phone: string) {
+    const sector = await prisma.sector.findUniqueOrThrow({ where: { name: 'Petshoplar' } });
+    await prisma.sale.deleteMany({ where: { lead: { business: { name: `Lead ${phone}` } } } });
+    await prisma.telegramNotification.deleteMany({ where: { lead: { business: { name: `Lead ${phone}` } } } });
+    await prisma.optOutRecord.deleteMany({ where: { contact: phone } });
+    await prisma.business.deleteMany({ where: { name: `Lead ${phone}` } });
+    await prisma.optOutRecord.deleteMany({ where: { contact: phone } });
+    const b = await prisma.business.create({ data: { name: `Lead ${phone}`, normalizedName: 'lead', sectorId: sector.id, normalizedPhone: phone, status: 'WANTS_CALL' } });
+    const acc = await prisma.whatsappAccount.upsert({ where: { phoneNumberId: 'api-test' }, update: {}, create: { phoneNumberId: 'api-test', displayPhone: '+905320000099' } });
+    const conv = await prisma.whatsappConversation.create({ data: { businessId: b.id, accountId: acc.id, waContact: phone, windowExpiresAt: new Date(Date.now() - 1000) } });
+    const lead = await prisma.lead.create({ data: { businessId: b.id, summary: 'Aranmak istiyor', callbacks: { create: { preferredAt: 'Yarın' } } } });
+    return { b, conv, lead };
+  }
+
+  it('insan devralma açılıp kapanır, pencere kapalıyken mesaj gönderilmez, ret kaydında yapay zekâ açılamaz', async () => {
+    const { conv } = await setup('+905321118001');
+    expect((await request(server).patch(`/api/conversations/${conv.id}`).set('Cookie', cookie).send({ humanTakeover: true })).body.humanTakeover).toBe(true);
+    const closed = await request(server).post(`/api/conversations/${conv.id}/messages`).set('Cookie', cookie).send({ text: 'Merhaba' });
+    expect(closed.status).toBe(409);
+    await prisma.optOutRecord.create({ data: { contact: '+905321118001', source: 'test' } });
+    expect((await request(server).patch(`/api/conversations/${conv.id}`).set('Cookie', cookie).send({ aiEnabled: true })).status).toBe(409);
+    expect((await request(server).get(`/api/conversations/${conv.id}`).set('Cookie', viewerCookie)).status).toBe(200);
+    expect((await request(server).patch(`/api/conversations/${conv.id}`).set('Cookie', viewerCookie).send({ humanTakeover: false })).status).toBe(403);
+  });
+
+  it('lead "arandı" ve "satış oldu" işaretlenir', async () => {
+    const { b, lead } = await setup('+905321118002');
+    expect((await request(server).post(`/api/leads/${lead.id}/called`).set('Cookie', cookie)).status).toBe(200);
+    const l = await prisma.lead.findUniqueOrThrow({ where: { id: lead.id }, include: { callbacks: true } });
+    expect(l.isCalled).toBe(true);
+    expect(l.callbacks[0].completedAt).not.toBeNull();
+    await request(server).post(`/api/leads/${lead.id}/won`).set('Cookie', cookie);
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('SALE_WON');
+    expect((await request(server).post(`/api/leads/${lead.id}/sil`).set('Cookie', cookie)).status).toBe(400);
+  });
+
+  it('Telegram butonları yalnızca doğru gizli anahtar ve izinli sohbetten işlenir', async () => {
+    const { lead } = await setup('+905321118003');
+    await request(server).patch('/api/integrations/telegram').set('Cookie', cookie).send({ botToken: '123:abc', allowedChatIds: '1001, 1002' });
+    const { telegramWebhookSecret } = await import('@mk/shared');
+    const secret = telegramWebhookSecret('123:abc', process.env.ENCRYPTION_KEY!);
+    const cb = (chat: number) => ({ callback_query: { id: 'q1', data: `called:${lead.id}`, from: { id: 5, first_name: 'Ayşe' }, message: { message_id: 9, chat: { id: chat } } } });
+    expect((await request(server).post('/api/webhooks/telegram').send(cb(1001))).status).toBe(403);
+    expect((await request(server).post('/api/webhooks/telegram').set('X-Telegram-Bot-Api-Secret-Token', secret).send(cb(9999))).status).toBe(200);
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).isCalled).toBe(false);
+    expect((await request(server).post('/api/webhooks/telegram').set('X-Telegram-Bot-Api-Secret-Token', secret).send(cb(1001))).status).toBe(200);
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).isCalled).toBe(true);
+  });
+
+  it('fiyatları yalnızca yönetici değiştirir', async () => {
+    expect((await request(server).get('/api/pricing').set('Cookie', viewerCookie)).body).toHaveLength(3);
+    expect((await request(server).patch('/api/pricing/website').set('Cookie', viewerCookie).send({ amountTry: 1 })).status).toBe(403);
+    const ok = await request(server).patch('/api/pricing/website').set('Cookie', cookie).send({ amountTry: 15000 });
+    expect(ok.status).toBe(200);
+  });
+});
