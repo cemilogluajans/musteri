@@ -165,8 +165,10 @@ describe('Gönderilecekler (yarı otomatik WhatsApp)', () => {
   }
 
   it('wa.me bağlantısı verir, günlük sınırı uygular, gönderildi onayı durumu günceller', async () => {
+    await prisma.whatsappConversation.deleteMany();
     await prisma.outreachItem.deleteMany();
     await prisma.optOutRecord.deleteMany();
+    await prisma.business.deleteMany({ where: { OR: [{ name: { startsWith: 'WA +' } }, { name: { startsWith: 'Test +' } }] } });
     expect((await request(server).patch('/api/settings/outreach').set('Cookie', cookie).send({ dailyCap: 2, sendStartHour: 0, sendEndHour: 24 })).status).toBe(200);
     const [a, b, c] = [await item('+905329990001'), await item('+905329990002'), await item('+905329990003')];
 
@@ -213,6 +215,11 @@ describe('10-12. WhatsApp webhook', () => {
   const APP_SECRET = 'test-app-secret';
   let cookie: string[];
   beforeAll(async () => {
+    await prisma.whatsappConversation.deleteMany();
+    await prisma.whatsappAccount.deleteMany();
+    await prisma.outreachItem.deleteMany();
+    await prisma.optOutRecord.deleteMany();
+    await prisma.business.deleteMany({ where: { name: { startsWith: 'WA +' } } });
     cookie = await session('admin@test.local');
     await request(server).patch('/api/integrations/whatsapp').set('Cookie', cookie)
       .send({ accessToken: 'tok', phoneNumberId: '111', appSecret: APP_SECRET, verifyToken: 'dogrula-123' });
