@@ -15,7 +15,7 @@
     });
   }
   if ('IntersectionObserver' in window) {
-    const els = document.querySelectorAll('.card, .steps li, .price, .work, .two-col > *');
+    const els = document.querySelectorAll('.about-text, .steps li, .price, .work, .big-title, .contact-grid > *');
     const io = new IntersectionObserver((entries) => {
       entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
     }, { rootMargin: '0px 0px -40px 0px' });

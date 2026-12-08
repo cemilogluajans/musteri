@@ -1,7 +1,13 @@
 <?php
 declare(strict_types=1);
 
-function page_head(string $title, string $description = '', string $canonical = '/'): void
+function logo_text(): string
+{
+    $name = setting('logo_text', 'cemiloğlu');
+    return '<span class="logo-word">' . e($name) . '<i>.</i></span>';
+}
+
+function page_head(string $title, string $description = '', string $canonical = '/', string $bodyClass = ''): void
 {
     $site = setting('site_title', 'Cemiloğlu Ajans');
     $full = $title === $site ? $site : $title . ' · ' . $site;
@@ -21,9 +27,12 @@ function page_head(string $title, string $description = '', string $canonical = 
 <meta property="og:description" content="<?= e($desc) ?>">
 <meta property="og:url" content="<?= e($host . $canonical) ?>">
 <meta property="og:locale" content="tr_TR">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/css/site.css?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;800;900&family=DM+Serif+Display:ital@1&display=swap">
+<link rel="stylesheet" href="/assets/css/theme.css?v=1">
 <script type="application/ld+json"><?= json_encode([
     '@context' => 'https://schema.org',
     '@type' => 'ProfessionalService',
@@ -34,21 +43,19 @@ function page_head(string $title, string $description = '', string $canonical = 
     'sameAs' => setting('instagram') !== '' ? ['https://instagram.com/' . setting('instagram')] : [],
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
-<body>
+<body class="<?= e($bodyClass) ?>">
 <a class="skip" href="#icerik">İçeriğe geç</a>
-<header class="nav" id="ust">
+<header class="nav">
   <div class="wrap nav-in">
-    <a class="logo" href="/" aria-label="<?= e($site) ?> ana sayfa"><span class="logo-mark">C</span><span><?= e($site) ?></span></a>
-    <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Menüyü aç">
-      <span></span><span></span>
-    </button>
+    <a class="logo" href="/" aria-label="<?= e($site) ?> ana sayfa"><?= logo_text() ?></a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Menüyü aç"><span></span><span></span></button>
     <nav id="menu" class="menu">
-      <a href="/#hizmetler">Hizmetler</a>
-      <a href="/#fiyatlar">Fiyatlar</a>
-      <?php if (rows('works')): ?><a href="/#isler">İşler</a><?php endif; ?>
-      <a href="/#sss">SSS</a>
-      <a href="/#iletisim">İletişim</a>
-      <a class="btn btn-sm" href="<?= e(wa_link()) ?>" target="_blank" rel="noopener">WhatsApp</a>
+      <a href="/#biz">biz</a>
+      <a href="/#hizmetler">hizmetler</a>
+      <a href="/#fiyatlar">fiyatlar</a>
+      <?php if (rows('works')): ?><a href="/#isler">işler</a><?php endif; ?>
+      <a href="/#sss">sss</a>
+      <a href="/#iletisim">bize ulaşın</a>
     </nav>
   </div>
 </header>
@@ -59,29 +66,36 @@ function page_head(string $title, string $description = '', string $canonical = 
 function page_foot(): void
 {
     $site = setting('site_title', 'Cemiloğlu Ajans');
-    $ig = setting('instagram');
     ?>
 </main>
 <footer class="foot">
   <div class="wrap foot-in">
-    <div>
-      <a class="logo" href="/"><span class="logo-mark">C</span><span><?= e($site) ?></span></a>
-      <p class="muted"><?= e(setting('address')) ?> · <?= e(setting('working_hours')) ?></p>
-    </div>
-    <div class="foot-links">
-      <a href="tel:<?= e(setting('phone')) ?>"><?= e(setting('phone_display')) ?></a>
-      <?php if ($ig !== ''): ?><a href="https://instagram.com/<?= e($ig) ?>" target="_blank" rel="noopener">@<?= e($ig) ?></a><?php endif; ?>
-      <?php if (setting('email') !== ''): ?><a href="mailto:<?= e(setting('email')) ?>"><?= e(setting('email')) ?></a><?php endif; ?>
-      <a href="/kvkk">KVKK Aydınlatma Metni</a>
-    </div>
+    <span>Copyright © <?= date('Y') ?> <?= e(setting('company_name', $site)) ?></span>
+    <a href="/kvkk">KVKK Aydınlatma Metni</a>
   </div>
-  <div class="wrap foot-copy muted">© <?= date('Y') ?> <?= e(setting('company_name', $site)) ?>. Tüm hakları saklıdır.</div>
 </footer>
 <a class="wa-float" href="<?= e(wa_link()) ?>" target="_blank" rel="noopener" aria-label="WhatsApp ile yazın">
   <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>
 </a>
-<script src="/assets/js/site.js?v=1" defer></script>
+<script src="/assets/js/site.js?v=2" defer></script>
 </body>
 </html>
 <?php
+}
+
+/** Decorative burst of lines (original artwork). */
+function burst(string $class = '', int $rays = 28, float $from = 0, float $to = 360): string
+{
+    $lines = '';
+    for ($i = 0; $i < $rays; $i++) {
+        $a = deg2rad($from + ($to - $from) * $i / max(1, $rays - ($to - $from >= 360 ? 0 : 1)));
+        $r1 = 34 + ($i % 2) * 10;
+        $lines .= sprintf('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>', 100 + cos($a) * $r1, 100 + sin($a) * $r1, 100 + cos($a) * 98, 100 + sin($a) * 98);
+    }
+    return '<svg class="burst ' . e($class) . '" viewBox="0 0 200 200" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">' . $lines . '</svg>';
+}
+
+function star(string $class = ''): string
+{
+    return '<svg class="star ' . e($class) . '" viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M50 0l7 33 28-19-19 28 34 8-34 8 19 28-28-19-7 33-7-33-28 19 19-28L0 50l34-8-19-28 28 19z"/></svg>';
 }

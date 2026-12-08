@@ -6,7 +6,7 @@ require APP_ROOT . '/app/views/layout.php';
 page_head('KVKK Aydınlatma Metni', '', '/kvkk');
 $company = setting('company_name', 'Cemiloğlu Ajans');
 ?>
-<section class="section">
+<section class="sec cream legal">
   <div class="wrap narrow prose">
     <h1>KVKK Aydınlatma Metni</h1>
     <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında veri sorumlusu sıfatıyla <?= e($company) ?> tarafından hazırlanmıştır.</p>
