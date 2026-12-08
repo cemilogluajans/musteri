@@ -18,7 +18,7 @@ bin/      komut satırı araçları
 ## Plesk'e kurulum
 
 1. Plesk > Alan adları > cemilogluajans.com > **PHP ayarları**: PHP 8.1 veya üstü, `pdo_sqlite` açık.
-2. **Barındırma ayarları** > Belge kökü: `httpdocs/public`.
+2. Belge kökü `httpdocs` olarak kalabilir: kökteki `.htaccess` istekleri `public/` klasörüne yönlendirir. (İsterseniz Barındırma ayarları > Belge kökü: `httpdocs/public` yapabilirsiniz.)
 3. Bu klasörün içeriğini (`apps/site/`) `httpdocs/` altına yükleyin (Git eklentisi, FTP veya Dosya Yöneticisi).
 4. `data/` ve `public/uploads/` klasörlerine yazma izni verin (Plesk Dosya Yöneticisi > İzinler).
 5. **SSL/TLS** > Let's Encrypt ile ücretsiz sertifika alın.

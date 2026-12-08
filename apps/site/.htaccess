@@ -1,0 +1,7 @@
+# Belge kökü httpdocs olarak kaldığında (Plesk varsayılanı) istekleri public/ klasörüne yönlendirir.
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(app|data|bin)(/|$) - [F,L]
+RewriteRule ^(README\.md|\.gitignore)$ - [F,L]
+RewriteCond %{REQUEST_URI} !^/public/
+RewriteRule ^(.*)$ public/$1 [L]
