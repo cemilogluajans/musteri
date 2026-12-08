@@ -165,3 +165,11 @@ i{font-style:normal}
 .logo-header{width:150px}
 .contact-logo{margin:0}.contact-logo .logo-img{width:min(440px,100%)}
 @media (max-width:600px){.logo-header{width:126px}}
+/* mobile sliders: team and works */
+@media (max-width:760px){
+  .team-grid,.works-3{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:0;margin-right:-24px;padding-right:24px}
+  .team-grid::-webkit-scrollbar,.works-3::-webkit-scrollbar{display:none}
+  .team-grid>.member{flex:0 0 72%;scroll-snap-align:start}
+  .works-3>.work{flex:0 0 78%;scroll-snap-align:start}
+  .team-grid,.works-3{grid-template-columns:none}
+}

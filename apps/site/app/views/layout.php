@@ -110,7 +110,7 @@ function page_head(string $title, string $description = '', string $canonical = 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;800;900&family=DM+Serif+Display:ital@1&display=swap">
-<link rel="stylesheet" href="/assets/css/theme.css?v=4">
+<link rel="stylesheet" href="/assets/css/theme.css?v=5">
 <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
 <body class="<?= e($bodyClass) ?>">
