@@ -12,13 +12,14 @@ import { BusinessesController } from './businesses.controller';
 import { BusinessActionsController, DemosController } from './demos.controller';
 import { AuthGuard, CommonModule } from './common';
 import { PrismaModule } from './prisma.service';
+import { SeoController } from './seo.controller';
 import { QueueModule } from './queue.service';
 
 @Module({
   imports: [PrismaModule, QueueModule, CommonModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
   controllers: [
     HealthController, AuthController, BusinessActionsController, BusinessesController, DemosController, SectorsController, ProvincesController, DistrictsController,
-    ResearchController, AutomationController, IntegrationsController, OverviewController, OutreachController, SettingsController, WhatsappWebhookController,
+    ResearchController, AutomationController, IntegrationsController, OverviewController, OutreachController, SettingsController, WhatsappWebhookController, SeoController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

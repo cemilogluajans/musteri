@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 // Yalnızca çalışan ekranlar menüde. Sonraki aşamaların ekranları hazır oldukça eklenir.
 const MENU = [
   { href: '/', label: 'Genel Bakış' },
+  { href: '/seo', label: 'SEO Asistanı' },
   { href: '/isletmeler', label: 'İşletmeler' },
   { href: '/gonderilecekler', label: 'Gönderilecekler' },
   { href: '/sektorler', label: 'Sektörler' },

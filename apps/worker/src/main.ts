@@ -13,6 +13,9 @@ import { demoSettingsFromEnv, DemoSettings, generateDemo } from './agents/demo-j
 import { Fetcher } from './agents/website-audit';
 import { prepareOutreach } from './agents/outreach';
 import { DistrictFetcher, overpassDistrictFetcher, syncProvinceDistricts } from './providers/osm-districts';
+import { runSeoAudit } from './seo/audit-job';
+import { createGoogleAccess, GoogleAccess, GoogleAccessFactory } from './seo/google-access';
+import { runSeoReport } from './seo/report';
 
 export interface WorkerDeps {
   prisma: PrismaClient;
@@ -22,12 +25,14 @@ export interface WorkerDeps {
   demoSettings?: DemoSettings;
   fetcher?: Fetcher;
   districtFetcher?: DistrictFetcher;
+  google?: GoogleAccessFactory;
 }
 
-export function startWorkers({ prisma, redis, providers, ai = async () => null, demoSettings = demoSettingsFromEnv(), fetcher, districtFetcher = overpassDistrictFetcher(process.env.OVERPASS_URL || undefined) }: WorkerDeps) {
+export function startWorkers({ prisma, redis, providers, ai = async () => null, demoSettings = demoSettingsFromEnv(), fetcher, districtFetcher = overpassDistrictFetcher(process.env.OVERPASS_URL || undefined), google = async () => ({ gsc: null, gbp: null, placesKey: null }) }: WorkerDeps) {
   const researchQueue = new Queue(QUEUES.research, { connection: redis });
   const analysisQueue = new Queue(QUEUES.analysis, { connection: redis });
   const demoQueue = new Queue(QUEUES.demo, { connection: redis });
+  const seoQueue = new Queue(QUEUES.seo, { connection: redis });
   const stopped = async () => (await redis.get(EMERGENCY_STOP_KEY)) === '1';
 
   const log = (level: string, message: string, context?: object) =>
@@ -75,6 +80,17 @@ export function startWorkers({ prisma, redis, providers, ai = async () => null, 
         return plan;
       }
       if (job.name === 'pipeline-tick') return pipelineTick();
+      if (job.name === 'seo-audit-all' || job.name === 'seo-report-all') {
+        const key = job.name === 'seo-audit-all' ? 'seo_audit' : 'seo_report';
+        const auto = await prisma.automationSetting.findUnique({ where: { key } });
+        if (!job.data.manual && !auto?.enabled) return { skipped: 'automation_disabled' };
+        const projects = await prisma.seoProject.findMany({ where: { isActive: true }, select: { id: true } });
+        const name = job.name === 'seo-audit-all' ? 'seo-audit' : 'seo-report';
+        const stamp = Date.now();
+        await seoQueue.addBulk(projects.map((p) => ({ name, data: { projectId: p.id }, opts: { ...jobOpts, jobId: `${name}-${p.id}-${stamp}` } })));
+        await prisma.automationSetting.update({ where: { key }, data: { lastRunAt: new Date(), lastStatus: `${projects.length} proje kuyruğa alındı` } }).catch(() => undefined);
+        return { projects: projects.length };
+      }
       if (job.name === 'sync-districts') {
         const r = await syncProvinceDistricts(prisma, job.data.provinceId as string, districtFetcher);
         await log('info', 'İlçe senkronu tamamlandı', { provinceId: job.data.provinceId, ...r });
@@ -157,9 +173,35 @@ export function startWorkers({ prisma, redis, providers, ai = async () => null, 
     },
     { connection: redis, concurrency: Number(process.env.DEMO_CONCURRENCY ?? 2) },
   );
-  for (const w of [analysisWorker, demoWorker]) w.on('failed', (job, err) => void log('error', `${w.name} görevi başarısız: ${err.message}`, { jobId: job?.id }));
+  /** Google erişimi her görevde tazelenir (erişim tokeni 1 saat geçerli). Bağlantı hatası analizi durdurmaz. */
+  async function googleAccess(): Promise<GoogleAccess | null> {
+    try { return await google(); } catch (err) {
+      await log('warn', `Google erişimi alınamadı: ${(err as Error).message}`);
+      return null;
+    }
+  }
 
-  return { orchestrator, research, researchQueue, analysisWorker, demoWorker, analysisQueue, demoQueue, pipelineTick };
+  const seoWorker = new Worker(
+    QUEUES.seo,
+    async (job) => {
+      if (await stopped()) throw new Error('Acil durdurma aktif');
+      const projectId = job.data.projectId as string;
+      if (job.name === 'seo-audit') return runSeoAudit(prisma, projectId, { fetcher, google: await googleAccess() });
+      if (job.name === 'seo-report') {
+        // Rapor güncel verilerle hazırlansın diye önce analiz çalışır.
+        const g = await googleAccess();
+        if (!job.data.skipAudit) await runSeoAudit(prisma, projectId, { fetcher, google: g });
+        const r = await runSeoReport(prisma, projectId, { ai, google: g });
+        return { reportId: r.id };
+      }
+      throw new UnrecoverableError(`Bilinmeyen görev: ${job.name}`);
+    },
+    { connection: redis, concurrency: Number(process.env.SEO_CONCURRENCY ?? 2) },
+  );
+
+  for (const w of [analysisWorker, demoWorker, seoWorker]) w.on('failed', (job, err) => void log('error', `${w.name} görevi başarısız: ${err.message}`, { jobId: job?.id }));
+
+  return { orchestrator, research, researchQueue, analysisWorker, demoWorker, analysisQueue, demoQueue, seoWorker, seoQueue, pipelineTick };
 }
 
 /** automation_settings içindeki zamanlamayı BullMQ zamanlayıcısına yansıtır (Europe/Istanbul). */
@@ -171,6 +213,14 @@ export async function syncSchedules(prisma: PrismaClient, redis: IORedis) {
   } else {
     await q.removeJobScheduler('daily-run');
   }
+  for (const [key, jobName] of [['seo_audit', 'seo-audit-all'], ['seo_report', 'seo-report-all']] as const) {
+    const row = await prisma.automationSetting.findUnique({ where: { key } });
+    if (row?.enabled && row.schedule) {
+      await q.upsertJobScheduler(jobName, { pattern: row.schedule, tz: 'Europe/Istanbul' }, { name: jobName, data: { manual: false } });
+    } else {
+      await q.removeJobScheduler(jobName);
+    }
+  }
   // Analiz/demo besleyicisi her 10 dakikada bir çalışır; ayarlar kapalıysa iş yapmaz.
   await q.upsertJobScheduler('pipeline-tick', { every: 10 * 60_000 }, { name: 'pipeline-tick', data: {} });
   await q.close();
@@ -181,7 +231,7 @@ if (require.main === module) {
   const redis = new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: null });
   const key = process.env.ENCRYPTION_KEY;
   if (!key) throw new Error('ENCRYPTION_KEY ortam değişkeni tanımlı değil');
-  startWorkers({ prisma, redis, providers: createProviderFactory(prisma, key), ai: createAiRunner(prisma, key) });
+  startWorkers({ prisma, redis, providers: createProviderFactory(prisma, key), ai: createAiRunner(prisma, key), google: createGoogleAccess(prisma, key) });
   const sync = () => syncSchedules(prisma, redis).catch((e) => console.error('Zamanlama senkronu hatası', e));
   void sync();
   setInterval(sync, 60_000);

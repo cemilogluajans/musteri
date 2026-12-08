@@ -108,7 +108,7 @@ describe('Panel uç noktaları', () => {
   it('otomasyonlar varsayılan olarak kapalı ve acil durdurma çalışıyor', async () => {
     const { cookie } = await login('admin@test.local', 'Parola-123');
     const list = await request(server).get('/api/automation').set('Cookie', cookie);
-    expect(list.body.items.length).toBe(12);
+    expect(list.body.items.length).toBe(14);
     await request(server).post('/api/automation/emergency-stop').set('Cookie', cookie).expect(200);
     expect((await request(server).get('/api/automation').set('Cookie', cookie)).body.emergencyStop).toBe(true);
     const run = await request(server).post('/api/research/run').set('Cookie', cookie).send({});
@@ -299,5 +299,64 @@ describe('10-12. WhatsApp webhook', () => {
   it('tanınmayan numaradan gelen mesaj yapay zekâya verilmez', async () => {
     const r = await post(inbound('905559999999', 'wamid.unknown', 'Merhaba'));
     expect(r.body).toMatchObject({ processed: 0, ignored: 1 });
+  });
+});
+
+describe('SEO asistanı uç noktaları', () => {
+  // Giriş uç noktası dakikada 10 istekle sınırlı; bu bölüm oturum çerezini doğrudan üretir.
+  const sessionFor = async (email: string) => {
+    const jwt = (await import('jsonwebtoken')).default;
+    const u = await prisma.user.findUniqueOrThrow({ where: { email } });
+    return { cookie: [`mk_session=${jwt.sign({ sub: u.id, stage: 'full' }, process.env.JWT_SECRET!, { expiresIn: '1h' })}`] };
+  };
+  it('proje ekleme, görev durumu ve yetki kontrolleri', async () => {
+    const { cookie } = await sessionFor('admin@test.local');
+    await prisma.seoProject.deleteMany();
+    expect((await request(server).post('/api/seo/projects').set('Cookie', cookie).send({ name: 'Boş' })).status).toBe(400);
+    expect((await request(server).post('/api/seo/projects').set('Cookie', cookie).send({ name: 'Hatalı', websiteUrl: 'ornek' })).status).toBe(400);
+    const created = await request(server).post('/api/seo/projects').set('Cookie', cookie).send({ name: 'Örnek Klinik', websiteUrl: 'https://ornek.com', keywords: ['kadıköy diş'] });
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+
+    const { Queue } = await import('bullmq');
+    const IORedis = (await import('ioredis')).default;
+    const conn = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
+    const q = new Queue('seo', { connection: conn });
+    const jobs = await q.getJobs(['waiting', 'delayed', 'active', 'paused']);
+    expect(jobs.some((j: { name: string; data: { projectId?: string } }) => j.name === 'seo-audit' && j.data.projectId === id)).toBe(true);
+    await q.obliterate({ force: true });
+    await q.close();
+    conn.disconnect();
+
+    const task = await request(server).post(`/api/seo/projects/${id}/tasks`).set('Cookie', cookie).send({ title: 'Müşterilerden yorum iste', priority: 'HIGH' });
+    expect(task.status).toBe(201);
+    const done = await request(server).patch(`/api/seo/tasks/${task.body.id}`).set('Cookie', cookie).send({ status: 'DONE' });
+    expect(done.body.completedAt).not.toBeNull();
+    const detail = await request(server).get(`/api/seo/projects/${id}`).set('Cookie', cookie);
+    expect(detail.body.tasks).toHaveLength(1);
+    const list = await request(server).get('/api/seo/projects').set('Cookie', cookie);
+    expect(list.body[0]).toMatchObject({ name: 'Örnek Klinik', doneTasks: 1, openTasks: 0 });
+
+    const viewer = await sessionFor('viewer@test.local');
+    expect((await request(server).get('/api/seo/projects').set('Cookie', viewer.cookie)).status).toBe(200);
+    expect((await request(server).post('/api/seo/projects').set('Cookie', viewer.cookie).send({ name: 'X', websiteUrl: 'https://x.com' })).status).toBe(403);
+    expect((await request(server).get('/api/seo/projects')).status).toBe(401);
+  });
+
+  it('Google bağlantısı: istemci yoksa bağlanamaz, geçersiz state reddedilir, tokenlar geri okunmaz', async () => {
+    const { cookie } = await sessionFor('admin@test.local');
+    await prisma.integrationSetting.deleteMany({ where: { key: { in: ['google_oauth', 'google_account'] } } });
+    expect((await request(server).get('/api/seo/google/connect').set('Cookie', cookie)).status).toBe(400);
+    await request(server).patch('/api/integrations/google_oauth').set('Cookie', cookie).send({ clientId: 'cid.apps.googleusercontent.com', clientSecret: 'gizli-istemci' }).expect(200);
+    const connect = await request(server).get('/api/seo/google/connect').set('Cookie', cookie);
+    expect(connect.body.url).toContain('accounts.google.com');
+    expect(connect.body.url).toContain('webmasters.readonly');
+    expect(connect.body.url).toContain('business.manage');
+    const bad = await request(server).get('/api/seo/google/callback?code=abc&state=sahte');
+    expect(bad.status).toBe(302);
+    expect(bad.headers.location).toContain('error=state');
+    const status = await request(server).get('/api/seo/google/status').set('Cookie', cookie);
+    expect(status.body).toMatchObject({ clientConfigured: true, connected: false });
+    expect(JSON.stringify(status.body)).not.toContain('gizli-istemci');
   });
 });

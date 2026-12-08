@@ -47,3 +47,19 @@ export function fmtDate(s: string | null | undefined): string {
   if (!s) return '—';
   return new Date(s).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' });
 }
+
+export const SEO_KIND_LABELS: Record<string, string> = { SITE: 'İnternet sitesi', MAPS: 'Google Haritalar', SEARCH_CONSOLE: 'Search Console' };
+export const SEO_PRIORITY_LABELS: Record<string, string> = { HIGH: 'Yüksek', MEDIUM: 'Orta', LOW: 'Düşük' };
+export const SEO_TASK_STATUS_LABELS: Record<string, string> = { OPEN: 'Yapılacak', IN_PROGRESS: 'Devam ediyor', DONE: 'Tamamlandı', DISMISSED: 'Yoksayıldı' };
+
+export function scoreClass(score: number | null | undefined): string {
+  if (score == null) return 'text-slate-400';
+  if (score >= 80) return 'text-green-600 dark:text-green-400';
+  if (score >= 50) return 'text-amber-600 dark:text-amber-400';
+  return 'text-red-600 dark:text-red-400';
+}
+
+export function fmtDay(s: string | null | undefined): string {
+  if (!s) return '—';
+  return new Date(s).toLocaleDateString('tr-TR', { timeZone: 'UTC', dateStyle: 'medium' });
+}

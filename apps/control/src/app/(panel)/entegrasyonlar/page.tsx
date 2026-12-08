@@ -7,6 +7,7 @@ interface Integration { key: string; label: string; fields: string[]; isConfigur
 const FIELD_LABELS: Record<string, string> = {
   apiKey: 'API anahtarı', provider: 'Sağlayıcı', model: 'Model', accessToken: 'Erişim tokeni', phoneNumberId: 'Telefon numarası kimliği',
   wabaId: 'WhatsApp Business hesap kimliği', appSecret: 'Uygulama gizli anahtarı', verifyToken: 'Webhook doğrulama tokeni',
+  clientId: 'OAuth istemci kimliği (Client ID)', clientSecret: 'OAuth istemci gizli anahtarı (Client secret)',
   botToken: 'Bot tokeni', allowedChatIds: 'Yetkili Telegram ID listesi (virgülle)',
 };
 

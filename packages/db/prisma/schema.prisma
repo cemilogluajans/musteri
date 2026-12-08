@@ -804,3 +804,117 @@ model SystemLog {
   @@index([level, createdAt])
   @@map("system_logs")
 }
+
+// ---------------------------------------------------------------- SEO asistanı
+// Ajansın kendi siteleri ve Google Haritalar (Business Profile) işletmeleri için sürekli SEO takibi.
+// Her analiz kontrol sonuçları üretir; başarısız kontroller göreve dönüşür, düzelen kontrolün görevi
+// bir sonraki analizde otomatik "tamamlandı" olarak işaretlenir.
+
+enum SeoAuditKind {
+  SITE
+  MAPS
+  SEARCH_CONSOLE
+}
+
+enum SeoTaskStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  DISMISSED
+}
+
+enum SeoTaskPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model SeoProject {
+  id              String   @id @default(cuid())
+  name            String
+  websiteUrl      String?
+  gscSiteUrl      String?  // Search Console mülkü (ör. sc-domain:ornek.com veya https://ornek.com/)
+  gbpLocationName String?  // Business Profile konumu: "locations/123..."
+  gbpAccountName  String?  // "accounts/123..." (yorum, fotoğraf, gönderi uç noktaları için)
+  placeId         String?  // Google Places kimliği (Business Profile erişimi yoksa harita verisi buradan)
+  repo            String?  // GitHub deposu (owner/repo) — sitenin kaynak kodu
+  city            String?
+  keywords        String[] // hedef anahtar kelimeler
+  isActive        Boolean  @default(true)
+  lastAuditAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  audits          SeoAudit[]
+  tasks           SeoTask[]
+  metrics         SeoMetricSnapshot[]
+  reports         SeoReport[]
+
+  @@map("seo_projects")
+}
+
+model SeoAudit {
+  id         String       @id @default(cuid())
+  projectId  String
+  project    SeoProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind       SeoAuditKind
+  score      Int?         // 0-100
+  checks     Json         // [{ key, ok, severity, title, detail, urls? }]
+  metrics    Json?
+  error      String?
+  createdAt  DateTime     @default(now())
+
+  @@index([projectId, kind, createdAt])
+  @@map("seo_audits")
+}
+
+model SeoTask {
+  id          String          @id @default(cuid())
+  projectId   String
+  project     SeoProject      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  key         String          // otomatik görevlerde kontrol anahtarı (ör. site.meta_description); elle eklenenlerde manual:<id>
+  kind        SeoAuditKind?
+  title       String
+  description String?
+  priority    SeoTaskPriority @default(MEDIUM)
+  status      SeoTaskStatus   @default(OPEN)
+  isAuto      Boolean         @default(true)
+  dueAt       DateTime?
+  completedAt DateTime?
+  verifiedAt  DateTime?       // düzeldiği bir sonraki analizde doğrulandı
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([projectId, key])
+  @@index([projectId, status])
+  @@map("seo_tasks")
+}
+
+model SeoMetricSnapshot {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     SeoProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  source      SeoAuditKind // SEARCH_CONSOLE veya MAPS
+  periodStart DateTime     @db.Date
+  periodEnd   DateTime     @db.Date
+  data        Json         // GSC: clicks, impressions, ctr, position, topQueries, topPages; MAPS: views, calls, directions, websiteClicks, rating, reviewCount
+  createdAt   DateTime     @default(now())
+
+  @@unique([projectId, source, periodStart, periodEnd])
+  @@map("seo_metric_snapshots")
+}
+
+model SeoReport {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     SeoProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  period      ReportPeriod
+  periodStart DateTime     @db.Date
+  periodEnd   DateTime     @db.Date
+  summary     String
+  data        Json
+  createdAt   DateTime     @default(now())
+
+  @@unique([projectId, period, periodStart])
+  @@index([projectId, createdAt])
+  @@map("seo_reports")
+}

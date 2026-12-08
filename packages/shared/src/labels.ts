@@ -51,6 +51,8 @@ export const AUTOMATION_LABELS: Record<string, string> = {
   telegram_daily: 'Gün sonu Telegram raporu',
   report_weekly: 'Haftalık rapor',
   report_monthly: 'Aylık rapor',
+  seo_audit: 'SEO analizi (siteler ve haritalar)',
+  seo_report: 'SEO raporu',
 };
 
 export const QUEUES = {
@@ -60,6 +62,7 @@ export const QUEUES = {
   demo: 'demo',
   conversation: 'conversation',
   notify: 'notify',
+  seo: 'seo',
 } as const;
 
 export const EMERGENCY_STOP_KEY = 'system:emergency_stop';
