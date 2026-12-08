@@ -95,6 +95,14 @@ enum MessageSender {
   SYSTEM
 }
 
+enum OutreachStatus {
+  QUEUED    // Gönderilecekler listesinde
+  OPENED    // WhatsApp'ta açıldı, gönderildi onayı bekleniyor
+  SENT      // İnsan gönderdi
+  SKIPPED   // Atlandı
+  BLOCKED   // Ret kaydı veya kural nedeniyle engellendi
+}
+
 enum ReportPeriod {
   DAILY
   WEEKLY
@@ -300,6 +308,7 @@ model Business {
   optOuts          OptOutRecord[]
   conversations    WhatsappConversation[]
   leads            Lead[]
+  outreach         OutreachItem?
 
   @@index([sectorId, districtId])
   @@index([provinceId])
@@ -554,6 +563,39 @@ model WhatsappMessage {
 
   @@index([conversationId, sentAt])
   @@map("whatsapp_messages")
+}
+
+// Yarı otomatik ilk temas: sistem mesajı hazırlar, ajans çalışanı WhatsApp'ta kendisi gönderir.
+// İşletme başına tek kayıt: ilk teklif yalnızca bir kez gönderilir.
+model OutreachItem {
+  id            String         @id @default(cuid())
+  businessId    String         @unique
+  business      Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  demoId        String?
+  phone         String         // E.164
+  body          String
+  status        OutreachStatus @default(QUEUED)
+  priority      Int            @default(100)
+  openedAt      DateTime?
+  openedById    String?
+  sentAt        DateTime?
+  sentById      String?
+  skippedReason String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([status, priority, createdAt])
+  @@index([sentAt])
+  @@map("outreach_items")
+}
+
+// Genel ayarlar (günlük gönderim sınırı, gönderim saatleri vb.). Gizli anahtarlar burada tutulmaz.
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
 }
 
 // ---------------------------------------------------------------- İzin ve ret

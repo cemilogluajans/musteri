@@ -5,7 +5,7 @@ import { api, fmtDate } from '@/lib/api';
 interface Item { key: string; label: string; enabled: boolean; schedule: string | null; lastRunAt: string | null; lastStatus: string | null }
 
 // Bu aşamada çalışan otomasyonlar. Diğerleri ilgili aşamada etkinleşir.
-const AVAILABLE = new Set(['sector_selection', 'research', 'website_audit', 'demo_generation', 'demo_publish']);
+const AVAILABLE = new Set(['sector_selection', 'research', 'website_audit', 'demo_generation', 'demo_publish', 'offer_queue']);
 const BUNDLED: Record<string, string> = { map_audit: 'Site analiziyle birlikte çalışır' };
 
 export default function AutomationPage() {

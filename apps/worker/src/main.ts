@@ -11,6 +11,7 @@ import { AiRunner, createAiRunner } from './agents/ai-config';
 import { runAnalysis } from './agents/analysis-job';
 import { demoSettingsFromEnv, DemoSettings, generateDemo } from './agents/demo-job';
 import { Fetcher } from './agents/website-audit';
+import { prepareOutreach } from './agents/outreach';
 import { DistrictFetcher, overpassDistrictFetcher, syncProvinceDistricts } from './providers/osm-districts';
 
 export interface WorkerDeps {
@@ -112,7 +113,7 @@ export function startWorkers({ prisma, redis, providers, ai = async () => null, 
 
   /** Analiz ve demo aşamalarını otomasyon ayarlarına göre besler. Önceki aşama bitmeden sonraki başlamaz. */
   async function pipelineTick() {
-    const settings = await prisma.automationSetting.findMany({ where: { key: { in: ['website_audit', 'demo_generation', 'demo_publish'] } } });
+    const settings = await prisma.automationSetting.findMany({ where: { key: { in: ['website_audit', 'demo_generation', 'demo_publish', 'offer_queue'] } } });
     const on = (k: string) => settings.find((s) => s.key === k)?.enabled ?? false;
     let analysis = 0;
     let demos = 0;
@@ -126,7 +127,13 @@ export function startWorkers({ prisma, redis, providers, ai = async () => null, 
       await demoQueue.addBulk(rows.map((r) => ({ name: 'demo', data: { businessId: r.id, publish: on('demo_publish') }, opts: { ...jobOpts, jobId: `demo-${r.id}-${Date.now()}` } })));
       demos = rows.length;
     }
-    return { analysis, demos };
+    let outreach = 0;
+    if (on('offer_queue')) {
+      const r = await prepareOutreach(prisma);
+      outreach = r.queued;
+      if (r.queued) await log('info', `Gönderim kuyruğuna ${r.queued} işletme eklendi`, r.skipped);
+    }
+    return { analysis, demos, outreach };
   }
 
   const analysisWorker = new Worker(

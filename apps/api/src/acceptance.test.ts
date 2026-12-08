@@ -23,6 +23,13 @@ async function login(email: string, password: string) {
   return { res, cookie: res.headers['set-cookie'] as unknown as string[] };
 }
 
+// Giriş uç noktası dakikada 10 istekle sınırlı; başarılı oturumlar tekrar kullanılır.
+const sessions = new Map<string, string[]>();
+async function session(email: string) {
+  if (!sessions.has(email)) sessions.set(email, (await login(email, 'Parola-123')).cookie);
+  return sessions.get(email)!;
+}
+
 beforeAll(async () => {
   await seed(prisma);
   const admin = await prisma.role.findUniqueOrThrow({ where: { name: 'admin' } });
@@ -119,7 +126,7 @@ describe('Panel uç noktaları', () => {
   });
 
   it('81 il listeleniyor, il açılınca ilçe senkronu kuyruğa giriyor, görüntüleyici il değiştiremez', async () => {
-    const { cookie } = await login('admin@test.local', 'Parola-123');
+    const cookie = await session('admin@test.local');
     const list = await request(server).get('/api/provinces').set('Cookie', cookie);
     expect(list.status).toBe(200);
     expect(list.body).toHaveLength(81);
@@ -138,8 +145,66 @@ describe('Panel uç noktaları', () => {
     conn.disconnect();
     expect(jobs.some((j: { name: string; data: { provinceId?: string } }) => j.name === 'sync-districts' && j.data.provinceId === izmir.id)).toBe(true);
     await request(server).patch(`/api/provinces/${izmir.id}`).set('Cookie', cookie).send({ isActive: false, priority: 100 });
-    const viewer = await login('viewer@test.local', 'Parola-123');
-    expect((await request(server).patch(`/api/provinces/${izmir.id}`).set('Cookie', viewer.cookie).send({ isActive: true })).status).toBe(403);
+    const viewerCookie = await session('viewer@test.local');
+    expect((await request(server).patch(`/api/provinces/${izmir.id}`).set('Cookie', viewerCookie).send({ isActive: true })).status).toBe(403);
     expect((await request(server).get('/api/districts').set('Cookie', cookie)).body.length).toBeGreaterThanOrEqual(52);
+  });
+});
+
+describe('Gönderilecekler (yarı otomatik WhatsApp)', () => {
+  let cookie: string[];
+  let viewerCookie: string[];
+  beforeAll(async () => {
+    cookie = await session('admin@test.local');
+    viewerCookie = await session('viewer@test.local');
+  });
+  async function item(phone: string) {
+    const sector = await prisma.sector.findUniqueOrThrow({ where: { name: 'Petshoplar' } });
+    const b = await prisma.business.create({ data: { name: `Test ${phone}`, normalizedName: 'test', sectorId: sector.id, normalizedPhone: phone, status: 'AWAITING_SEND' } });
+    return prisma.outreachItem.create({ data: { businessId: b.id, phone, body: `Merhaba\nhttps://demo.example/x\n${'Bu tür mesajlar almak istemezseniz "RET" yazmanız yeterli, bir daha yazmayız.'}` } });
+  }
+
+  it('wa.me bağlantısı verir, günlük sınırı uygular, gönderildi onayı durumu günceller', async () => {
+    await prisma.outreachItem.deleteMany();
+    await prisma.optOutRecord.deleteMany();
+    expect((await request(server).patch('/api/settings/outreach').set('Cookie', cookie).send({ dailyCap: 2, sendStartHour: 0, sendEndHour: 24 })).status).toBe(200);
+    const [a, b, c] = [await item('+905329990001'), await item('+905329990002'), await item('+905329990003')];
+
+    const open = await request(server).post(`/api/outreach/${a.id}/open`).set('Cookie', cookie);
+    expect(open.status).toBe(200);
+    expect(open.body.waUrl).toMatch(/^https:\/\/wa\.me\/905329990001\?text=Merhaba/);
+    // Tekrar açmak sınırdan düşmez.
+    expect((await request(server).post(`/api/outreach/${a.id}/open`).set('Cookie', cookie)).status).toBe(200);
+    expect((await request(server).post(`/api/outreach/${b.id}/open`).set('Cookie', cookie)).status).toBe(200);
+    const blocked = await request(server).post(`/api/outreach/${c.id}/open`).set('Cookie', cookie);
+    expect(blocked.status).toBe(429);
+
+    // Açılıp gönderilmeyen geri alınınca yer açılır.
+    expect((await request(server).post(`/api/outreach/${b.id}/cancel`).set('Cookie', cookie)).status).toBe(200);
+    expect((await request(server).post(`/api/outreach/${c.id}/open`).set('Cookie', cookie)).status).toBe(200);
+
+    const sent = await request(server).post(`/api/outreach/${a.id}/sent`).set('Cookie', cookie);
+    expect(sent.status).toBe(200);
+    const biz = await prisma.business.findUniqueOrThrow({ where: { id: a.businessId } });
+    expect(biz.status).toBe('OFFER_SENT');
+    expect(biz.firstOfferSentAt).not.toBeNull();
+    expect((await request(server).post(`/api/outreach/${a.id}/open`).set('Cookie', cookie)).status).toBe(409);
+
+    const list = await request(server).get('/api/outreach?status=QUEUED').set('Cookie', cookie);
+    expect(list.body.today).toMatchObject({ used: 2, cap: 2, remaining: 0 });
+  });
+
+  it('ret kaydı olan numaraya WhatsApp açılmaz; mesajdan ret satırı ve fiyat çıkarılamaz', async () => {
+    await request(server).patch('/api/settings/outreach').set('Cookie', cookie).send({ dailyCap: 50, sendStartHour: 0, sendEndHour: 24 });
+    const x = await item('+905329990009');
+    expect((await request(server).patch(`/api/outreach/${x.id}`).set('Cookie', cookie).send({ body: 'Merhaba, size özel site hazırladık, bakmak ister misiniz?' })).status).toBe(400);
+    expect((await request(server).patch(`/api/outreach/${x.id}`).set('Cookie', cookie).send({ body: `${x.body}\nSadece 15000 TL` })).status).toBe(400);
+    expect((await request(server).post(`/api/outreach/${x.id}/opt-out`).set('Cookie', cookie).send({ reason: 'Telefonda istemedi' })).status).toBe(200);
+    expect(await prisma.optOutRecord.count({ where: { contact: '+905329990009' } })).toBe(1);
+    expect((await request(server).post(`/api/outreach/${x.id}/open`).set('Cookie', cookie)).status).toBe(409);
+
+    expect((await request(server).get('/api/outreach').set('Cookie', viewerCookie)).status).toBe(200);
+    expect((await request(server).post(`/api/outreach/${x.id}/skip`).set('Cookie', viewerCookie)).status).toBe(403);
+    expect((await request(server).patch('/api/settings/outreach').set('Cookie', viewerCookie).send({ dailyCap: 5, sendStartHour: 9, sendEndHour: 18 })).status).toBe(403);
   });
 });

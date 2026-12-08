@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 const MENU = [
   { href: '/', label: 'Genel Bakış' },
   { href: '/isletmeler', label: 'İşletmeler' },
+  { href: '/gonderilecekler', label: 'Gönderilecekler' },
   { href: '/sektorler', label: 'Sektörler' },
   { href: '/iller', label: 'İller' },
   { href: '/ilceler', label: 'İlçeler' },

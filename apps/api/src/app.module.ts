@@ -6,6 +6,7 @@ import {
   OverviewController, ProvincesController, ResearchController, SectorsController,
 } from './admin.controller';
 import { AuthController } from './auth.controller';
+import { OutreachController, SettingsController } from './outreach.controller';
 import { BusinessesController } from './businesses.controller';
 import { BusinessActionsController, DemosController } from './demos.controller';
 import { AuthGuard, CommonModule } from './common';
@@ -16,7 +17,7 @@ import { QueueModule } from './queue.service';
   imports: [PrismaModule, QueueModule, CommonModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
   controllers: [
     HealthController, AuthController, BusinessActionsController, BusinessesController, DemosController, SectorsController, ProvincesController, DistrictsController,
-    ResearchController, AutomationController, IntegrationsController, OverviewController,
+    ResearchController, AutomationController, IntegrationsController, OverviewController, OutreachController, SettingsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

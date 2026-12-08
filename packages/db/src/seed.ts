@@ -60,8 +60,8 @@ export async function seed(client: PrismaClient = prisma): Promise<void> {
   }
   const roles: [string, string[]][] = [
     ['admin', ['*']],
-    ['agent', ['businesses:read', 'conversations:*', 'leads:*']],
-    ['viewer', ['businesses:read', 'reports:read']],
+    ['agent', ['businesses:read', 'outreach:*', 'conversations:*', 'leads:*']],
+    ['viewer', ['businesses:read', 'outreach:read', 'reports:read']],
   ];
   for (const [name, permissions] of roles) {
     await client.role.upsert({ where: { name }, update: { permissions }, create: { name, permissions } });
