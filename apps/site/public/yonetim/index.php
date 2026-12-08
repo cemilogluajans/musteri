@@ -102,7 +102,20 @@ if ($p === 'cikis' && $post) {
 
 if ($p === 'ayarlar' && $post) {
     foreach (setting_groups() as $fields) {
-        foreach ($fields as $key => $_) {
+        foreach ($fields as $key => [$label, $type]) {
+            if ($type === 'image') {
+                $err = null;
+                $new = store_upload($_FILES['img_' . $key] ?? [], $err);
+                if ($err) {
+                    flash($label . ': ' . $err, 'err');
+                    redirect('/yonetim/?p=ayarlar');
+                }
+                if ($new || !empty($_POST['sil'][$key])) {
+                    delete_upload(setting($key));
+                    save_setting($key, $new ?? '');
+                }
+                continue;
+            }
             if (isset($_POST['s'][$key]) && is_string($_POST['s'][$key])) {
                 save_setting($key, trim(str_replace("\r\n", "\n", $_POST['s'][$key])));
             }
@@ -213,13 +226,15 @@ admin_shell($p, $unread, function () use ($p, $tables, $unread) {
     if ($p === 'ayarlar') {
         $s = settings(); ?>
         <h1>Site ayarları</h1>
-        <form method="post" class="form wide">
+        <form method="post" class="form wide" enctype="multipart/form-data">
           <?= csrf_field() ?>
           <?php foreach (setting_groups() as $group => $fields): ?>
             <fieldset><legend><?= e($group) ?></legend>
             <?php foreach ($fields as $key => [$label, $type]): ?>
               <label><?= e($label) ?>
-                <?php if ($type === 'textarea'): ?><textarea name="s[<?= e($key) ?>]" rows="3"><?= e($s[$key] ?? '') ?></textarea>
+                <?php if ($type === 'image'): ?><input type="file" name="img_<?= e($key) ?>" accept="image/png,image/webp,image/jpeg">
+                  <?php if (!empty($s[$key])): ?><span class="thumb"><img src="/uploads/<?= e($s[$key]) ?>" alt="" style="background:#555;max-height:60px;width:auto"><label class="check"><input type="checkbox" name="sil[<?= e($key) ?>]" value="1"> Kaldır, varsayılana dön</label></span><?php endif; ?>
+                <?php elseif ($type === 'textarea'): ?><textarea name="s[<?= e($key) ?>]" rows="3"><?= e($s[$key] ?? '') ?></textarea>
                 <?php else: ?><input name="s[<?= e($key) ?>]" value="<?= e($s[$key] ?? '') ?>"><?php endif; ?>
               </label>
             <?php endforeach; ?>
@@ -315,7 +330,7 @@ admin_shell($p, $unread, function () use ($p, $tables, $unread) {
 function admin_auth_page(string $title, callable $body): void
 { ?>
 <!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title><?= e($title) ?> · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.svg"><link rel="stylesheet" href="/assets/css/admin-base.css?v=2"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
+<title><?= e($title) ?> · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.ico"><link rel="stylesheet" href="/assets/css/admin-base.css?v=2"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
 <body class="admin auth"><main class="auth-box"><a class="logo" href="/"><span class="logo-mark">C</span><span><?= e(setting('site_title')) ?></span></a><h1><?= e($title) ?></h1><?php $body(); ?></main></body></html>
 <?php }
 
@@ -327,7 +342,7 @@ function admin_shell(string $p, int $unread, callable $body): void
         $nav = ['panel' => 'Panel', 'mesajlar' => 'Mesajlar'] + $nav;
     } ?>
 <!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Yönetim · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.svg"><link rel="stylesheet" href="/assets/css/admin-base.css?v=2"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
+<title>Yönetim · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.ico"><link rel="stylesheet" href="/assets/css/admin-base.css?v=2"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
 <body class="admin">
 <aside class="side">
   <a class="logo" href="/yonetim/"><span class="logo-mark">C</span><span>Yönetim</span></a>

@@ -1,10 +1,19 @@
 <?php
 declare(strict_types=1);
 
-function logo_text(): string
+function asset_or_upload(string $key, string $default): string
 {
-    $name = setting('logo_text', 'cemiloğlu');
-    return '<span class="logo-word">' . e($name) . '<i>.</i></span>';
+    $f = setting($key);
+    return ($f !== '' && preg_match('/^[\w.-]+$/', $f) && is_file(UPLOAD_DIR . '/' . $f)) ? '/uploads/' . $f : $default;
+}
+
+function logo_img(string $which = 'header'): string
+{
+    $src = $which === 'footer'
+        ? asset_or_upload('logo_footer', '/assets/img/logo-footer.webp')
+        : asset_or_upload('logo_header', '/assets/img/logo-header.webp');
+    $name = setting('site_title', 'Cemiloğlu Reklam Ajansı');
+    return '<img class="logo-img logo-' . $which . '" src="' . e($src) . '" alt="' . e($name) . '" width="265" height="52">';
 }
 
 function site_url(): string
@@ -36,7 +45,7 @@ function page_head(string $title, string $description = '', string $canonical = 
         'description' => setting('meta_description'),
         'url' => $base . '/',
         'image' => $base . '/assets/img/og.png',
-        'logo' => $base . '/assets/img/og.png',
+        'logo' => $base . '/assets/img/logo-footer.webp',
         'telephone' => setting('phone'),
         'priceRange' => '₺₺',
         'address' => [
@@ -96,19 +105,19 @@ function page_head(string $title, string $description = '', string $canonical = 
 <meta property="og:locale" content="tr_TR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="<?= e(asset_or_upload('favicon', '/assets/img/favicon.ico')) ?>">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;800;900&family=DM+Serif+Display:ital@1&display=swap">
-<link rel="stylesheet" href="/assets/css/theme.css?v=3">
+<link rel="stylesheet" href="/assets/css/theme.css?v=4">
 <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
 <body class="<?= e($bodyClass) ?>">
 <a class="skip" href="#icerik">İçeriğe geç</a>
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="logo" href="/" aria-label="<?= e($site) ?> ana sayfa"><?= logo_text() ?></a>
+    <a class="logo" href="/" aria-label="<?= e($site) ?> ana sayfa"><?= logo_img() ?></a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Menüyü aç"><span></span><span></span></button>
     <nav id="menu" class="menu">
       <a href="/#biz">biz</a>
@@ -168,7 +177,7 @@ function page_foot(bool $refs = true): void
       <h2>bize ulaşın<i>.</i></h2>
     </div>
     <div class="contact-grid">
-      <p class="contact-logo"><?= logo_text() ?></p>
+      <p class="contact-logo"><?= logo_img('footer') ?></p>
       <div>
         <dl class="contact-list">
           <div><dt>iletişim.</dt><dd><a href="tel:<?= e(setting('phone')) ?>"><?= e(setting('phone_display')) ?></a></dd></div>

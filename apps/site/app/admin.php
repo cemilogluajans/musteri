@@ -112,6 +112,11 @@ function admin_tables(): array
 function setting_groups(): array
 {
     return [
+        'Logo ve simge' => [
+            'logo_header' => ['Üst logo (açık renk, şeffaf PNG/WebP; boşsa mevcut logo)', 'image'],
+            'logo_footer' => ['Alt logo (mavi, şeffaf PNG/WebP; boşsa mevcut logo)', 'image'],
+            'favicon' => ['Sekme simgesi (kare PNG, ör. 64x64; boşsa mevcut simge)', 'image'],
+        ],
         'Genel' => [
             'site_title' => ['Site adı', 'text'],
             'company_name' => ['Şirket unvanı (alt bilgi ve KVKK)', 'text'],
@@ -120,7 +125,6 @@ function setting_groups(): array
             'seo_tagline' => ['Büyük başlığın üstündeki küçük yazı (ör. mersin reklam ajansı · web tasarım)', 'text'],
         ],
         'Giriş bölümü' => [
-            'logo_text' => ['Logo yazısı (sonuna nokta otomatik eklenir)', 'text'],
             'hero_line1' => ['Büyük başlık 1. satır', 'text'],
             'hero_line2' => ['Büyük başlık 2. satır', 'text'],
             'hero_accent' => ['Yeşil italik satır', 'text'],
