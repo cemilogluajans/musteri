@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import {
+  AutomationController, DistrictsController, HealthController, IntegrationsController,
+  OverviewController, ResearchController, SectorsController,
+} from './admin.controller';
+import { AuthController } from './auth.controller';
+import { BusinessesController } from './businesses.controller';
+import { AuthGuard, CommonModule } from './common';
+import { PrismaModule } from './prisma.service';
+import { QueueModule } from './queue.service';
+
+@Module({
+  imports: [PrismaModule, QueueModule, CommonModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
+  controllers: [
+    HealthController, AuthController, BusinessesController, SectorsController, DistrictsController,
+    ResearchController, AutomationController, IntegrationsController, OverviewController,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
+})
+export class AppModule {}
