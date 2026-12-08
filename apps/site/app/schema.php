@@ -51,6 +51,7 @@ function seed(PDO $pdo): void
         'instagram' => 'cemilogluajans',
         'email' => '',
         'address' => 'İstanbul',
+        'map_embed' => '',
         'working_hours' => 'Pazartesi – Cumartesi, 09:00 – 19:00',
         'cta_title' => 'Sitenizi bu hafta yayına alalım.',
         'cta_text' => 'Bize işletmenizi anlatın, size uygun planı ve fiyatı aynı gün iletelim.',

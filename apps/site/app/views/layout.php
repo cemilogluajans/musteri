@@ -23,7 +23,7 @@ function page_head(string $title, string $description = '', string $canonical = 
 <meta property="og:locale" content="tr_TR">
 <meta name="theme-color" content="#0f1115">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/css/site.css?v=1">
+<link rel="stylesheet" href="/assets/css/site.css?v=2">
 <script type="application/ld+json"><?= json_encode([
     '@context' => 'https://schema.org',
     '@type' => 'ProfessionalService',

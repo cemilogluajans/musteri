@@ -316,7 +316,7 @@ admin_shell($p, $unread, function () use ($p, $tables, $unread) {
 function admin_auth_page(string $title, callable $body): void
 { ?>
 <!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title><?= e($title) ?> · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.svg"><link rel="stylesheet" href="/assets/css/site.css?v=1"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
+<title><?= e($title) ?> · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.svg"><link rel="stylesheet" href="/assets/css/site.css?v=2"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
 <body class="admin auth"><main class="auth-box"><a class="logo" href="/"><span class="logo-mark">C</span><span><?= e(setting('site_title')) ?></span></a><h1><?= e($title) ?></h1><?php $body(); ?></main></body></html>
 <?php }
 
@@ -325,7 +325,7 @@ function admin_shell(string $p, int $unread, callable $body): void
     $flash = flash();
     $nav = ['panel' => 'Panel', 'mesajlar' => 'Mesajlar', 'ayarlar' => 'Site ayarları', 'hizmetler' => 'Hizmetler', 'fiyatlar' => 'Fiyatlar', 'isler' => 'İşler', 'sss' => 'SSS', 'sifre' => 'Şifre']; ?>
 <!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Yönetim · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.svg"><link rel="stylesheet" href="/assets/css/site.css?v=1"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
+<title>Yönetim · <?= e(setting('site_title')) ?></title><link rel="icon" href="/assets/img/favicon.svg"><link rel="stylesheet" href="/assets/css/site.css?v=2"><link rel="stylesheet" href="/assets/css/admin.css?v=1"></head>
 <body class="admin">
 <aside class="side">
   <a class="logo" href="/yonetim/"><span class="logo-mark">C</span><span>Yönetim</span></a>

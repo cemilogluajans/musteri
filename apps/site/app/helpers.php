@@ -98,3 +98,24 @@ function icon_names(): array
 {
     return ['web' => 'Web', 'ads' => 'Reklam', 'seo' => 'Harita / SEO', 'social' => 'Sosyal medya', 'brand' => 'Kimlik', 'ai' => 'Yapay zekâ', 'chart' => 'Grafik', 'shop' => 'E-ticaret'];
 }
+
+/** Returns a safe iframe src for a pasted Google Maps / OpenStreetMap embed code or URL, or '' if not allowed. */
+function map_embed_src(string $raw): string
+{
+    $raw = trim(html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    if ($raw === '') {
+        return '';
+    }
+    if (preg_match('/src\s*=\s*["\']([^"\']+)["\']/i', $raw, $m)) {
+        $raw = $m[1];
+    }
+    $u = parse_url($raw);
+    if (($u['scheme'] ?? '') !== 'https') {
+        return '';
+    }
+    $host = strtolower($u['host'] ?? '');
+    $path = $u['path'] ?? '';
+    $ok = (in_array($host, ['www.google.com', 'maps.google.com', 'google.com'], true) && str_starts_with($path, '/maps/embed'))
+        || ($host === 'www.openstreetmap.org' && str_starts_with($path, '/export/embed'));
+    return $ok ? $raw : '';
+}

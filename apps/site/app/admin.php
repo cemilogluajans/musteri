@@ -131,6 +131,7 @@ function setting_groups(): array
             'email' => ['E-posta', 'text'],
             'address' => ['Adres / bölge', 'text'],
             'working_hours' => ['Çalışma saatleri', 'text'],
+            'map_embed' => ['Harita (Google Haritalar > Paylaş > Harita yerleştir kodunu yapıştırın; boş bırakılırsa harita gösterilmez)', 'textarea'],
             'cta_title' => ['İletişim başlığı', 'text'],
             'cta_text' => ['İletişim metni', 'textarea'],
         ],

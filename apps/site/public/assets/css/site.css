@@ -102,3 +102,4 @@ p{margin:0 0 1em}
 .wa-float:hover{transform:scale(1.08)}
 .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}.reveal.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+.map{margin-top:24px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);aspect-ratio:4/3}.map iframe{width:100%;height:100%;border:0;display:block;filter:grayscale(.2)}

@@ -141,8 +141,12 @@ page_head(setting('site_title', 'Cemiloğlu Ajans'));
         <li><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener">WhatsApp ile yazın</a></li>
         <?php if (setting('instagram') !== ''): ?><li><a href="https://instagram.com/<?= e(setting('instagram')) ?>" target="_blank" rel="noopener">Instagram: @<?= e(setting('instagram')) ?></a></li><?php endif; ?>
         <?php if (setting('email') !== ''): ?><li><a href="mailto:<?= e(setting('email')) ?>"><?= e(setting('email')) ?></a></li><?php endif; ?>
+        <?php if (setting('address') !== ''): ?><li><?= e(setting('address')) ?></li><?php endif; ?>
         <li class="muted"><?= e(setting('working_hours')) ?></li>
       </ul>
+      <?php if ($map = map_embed_src(setting('map_embed'))): ?>
+        <div class="map"><iframe src="<?= e($map) ?>" title="Konum haritası" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+      <?php endif; ?>
     </div>
     <form class="form" method="post" action="/iletisim.php">
       <?php if ($flash): ?><p class="alert alert-<?= e($flash['type']) ?>" role="status"><?= e($flash['msg']) ?></p><?php endif; ?>
